@@ -1,3 +1,4 @@
+import redis as redis_lib
 from flask import Flask
 from werkzeug.exceptions import HTTPException
 
@@ -5,6 +6,16 @@ from app.api import api_bp
 from app.config import Config
 from app.db import close_session, init_engine
 from app.responses import BusinessError, fail
+
+
+def _init_redis(app: Flask) -> None:
+    client = app.config.get("REDIS_CLIENT")
+    if client is None:
+        client = redis_lib.Redis.from_url(
+            app.config["REDIS_URL"],
+            decode_responses=True,
+        )
+    app.extensions["redis"] = client
 
 
 def create_app(test_config: dict | None = None) -> Flask:
@@ -15,6 +26,7 @@ def create_app(test_config: dict | None = None) -> Flask:
 
     app.json.ensure_ascii = False
     init_engine(app)
+    _init_redis(app)
     app.register_blueprint(api_bp)
     app.teardown_appcontext(close_session)
 

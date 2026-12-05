@@ -21,7 +21,7 @@ class Config:
 
     REDIS_URL = os.environ.get("REDIS_URL", "redis://127.0.0.1:6379/0")
 
-    JWT_SECRET = os.environ.get("JWT_SECRET", "dev-jwt-secret-change-me")
+    JWT_SECRET = os.environ.get("JWT_SECRET", "dev-jwt-secret-change-me-at-least-32-bytes")
     JWT_EXPIRE_SECONDS = int(os.environ.get("JWT_EXPIRE_SECONDS", "604800"))
     CAPTCHA_TTL_SECONDS = int(os.environ.get("CAPTCHA_TTL_SECONDS", "300"))
 
