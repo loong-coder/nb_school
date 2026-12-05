@@ -1,4 +1,4 @@
-from app.models import Comment, Course, Subject, User, Video
+from app.models import Comment, Course, Subject, SysMenu, User, Video
 from app.responses import to_millis
 
 
@@ -112,4 +112,19 @@ def comment_dto(comment: Comment, user_name: str) -> dict:
         "createDate": to_millis(comment.create_date),
         "updateUserId": comment.update_user_id,
         "updateDate": to_millis(comment.update_date),
+    }
+
+
+def menu_dto(menu: SysMenu, children: list[dict] | None = None) -> dict:
+    index = str(menu.id) if menu.layer == 1 else f"{menu.parent_id}-{menu.id}"
+    return {
+        "id": menu.id,
+        "parentId": menu.parent_id,
+        "index": index,
+        "layer": menu.layer,
+        "title": menu.title,
+        "path": menu.path,
+        "icon": menu.icon,
+        "disable": menu.disable,
+        "children": children or [],
     }
