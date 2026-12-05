@@ -1,0 +1,132 @@
+<div class="courses-page">
+  <div class="toolbar">
+    <input nz-input placeholder="课程名称" [(ngModel)]="queryTitle" />
+    <nz-select
+      class="status-select"
+      [(ngModel)]="queryStatus"
+      nzAllowClear
+      nzPlaceHolder="课程状态"
+    >
+      <nz-option [nzValue]="1" nzLabel="已发布" />
+      <nz-option [nzValue]="2" nzLabel="未发布" />
+    </nz-select>
+    <button nz-button nzType="primary" (click)="search()">查询</button>
+    <button nz-button (click)="resetFilters()">清空</button>
+    <button nz-button nzType="primary" (click)="openAdd()">新增</button>
+  </div>
+
+  @if (courses().length) {
+    <nz-table
+      [nzData]="courses()"
+      [nzFrontPagination]="false"
+      [nzTotal]="total()"
+      [nzPageIndex]="pageNum()"
+      [nzPageSize]="pageSize"
+      (nzPageIndexChange)="onPage($event)"
+    >
+      <thead>
+        <tr>
+          <th>序号</th>
+          <th>课程名称</th>
+          <th>状态</th>
+          <th>授课讲师</th>
+          <th>分类</th>
+          <th>课时数</th>
+          <th>添加时间</th>
+          <th>浏览量</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (row of courses(); track row.id; let index = $index) {
+          <tr>
+            <td>{{ (pageNum() - 1) * pageSize + index + 1 }}</td>
+            <td>{{ row.title }}</td>
+            <td>{{ statusText(row.status) }}</td>
+            <td>{{ row.teacherName }}</td>
+            <td>{{ row.subjectParentName }}-{{ row.subjectName }}</td>
+            <td>{{ row.lessonNum }}</td>
+            <td>{{ formatMillis(row.createDate) }}</td>
+            <td>{{ row.viewCount || 0 }}</td>
+            <td>
+              <button nz-button nzType="link" (click)="openEdit(row)">编辑</button>
+              <a nz-button nzType="link" [routerLink]="['/admin/courses', row.id, 'videos']">
+                章节管理
+              </a>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </nz-table>
+  } @else {
+    <nz-empty nzNotFoundContent="暂无课程" />
+  }
+
+  <nz-modal
+    [(nzVisible)]="modalVisible"
+    [nzTitle]="modalTitle"
+    (nzOnCancel)="modalVisible = false"
+    (nzOnOk)="save()"
+  >
+    <ng-container *nzModalContent>
+      <div class="course-form">
+        <div class="field">
+          <span>课程分类</span>
+          <nz-cascader
+            [nzOptions]="cascaderOptions()"
+            [(ngModel)]="cascaderValue"
+            (ngModelChange)="onCascaderChange($event)"
+          />
+        </div>
+
+        <div class="field">
+          <span>授课讲师</span>
+          <input
+            nz-input
+            [(ngModel)]="form.teacherName"
+            [nzAutocomplete]="teacherAuto"
+            [disabled]="isTeacher()"
+            placeholder="请输入讲师姓名"
+          />
+          <nz-autocomplete
+            #teacherAuto
+            [nzDataSource]="teacherOptions()"
+            (selectionChange)="onTeacherSelected($event)"
+          />
+        </div>
+
+        <label class="field">
+          <span>课程名称</span>
+          <input nz-input [(ngModel)]="form.title" />
+        </label>
+
+        <div class="field">
+          <span>状态</span>
+          <nz-radio-group [(ngModel)]="form.status">
+            <label nz-radio [nzValue]="1">已发布</label>
+            <label nz-radio [nzValue]="2">未发布</label>
+          </nz-radio-group>
+        </div>
+
+        <label class="field">
+          <span>课时</span>
+          <input nz-input type="number" [(ngModel)]="form.lessonNum" />
+        </label>
+
+        <div class="field">
+          <span>课程封面</span>
+          <nz-upload
+            [nzCustomRequest]="uploadCover"
+            [nzShowUploadList]="false"
+            nzAccept="image/*"
+          >
+            <button nz-button type="button">上传封面</button>
+          </nz-upload>
+          @if (form.cover) {
+            <img class="cover-preview" [src]="form.cover" alt="课程封面" />
+          }
+        </div>
+      </div>
+    </ng-container>
+  </nz-modal>
+</div>

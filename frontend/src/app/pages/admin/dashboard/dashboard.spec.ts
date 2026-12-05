@@ -1,26 +1,37 @@
+import { Component, Input } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
-vi.mock('echarts', () => {
-  const chart = { setOption: vi.fn(), resize: vi.fn(), dispose: vi.fn() };
-  return { init: vi.fn(() => chart), __mockChart: chart };
-});
-
 import { ApiService } from '../../../core/api.service';
 import { ChartComponent } from '../../../shared/chart/chart';
 import { AdminDashboardPage } from './dashboard';
+
+@Component({
+  selector: 'app-chart',
+  standalone: true,
+  template: '',
+})
+class MockChartComponent {
+  // Deliberately loose: the test reads ECharts option shapes.
+  @Input() option: any = null;
+}
 
 describe('AdminDashboardPage', () => {
   const api = { get: vi.fn() };
 
   beforeEach(async () => {
     api.get.mockReset();
-    await TestBed.configureTestingModule({
+    TestBed.configureTestingModule({
       imports: [AdminDashboardPage],
       providers: [{ provide: ApiService, useValue: api }],
-    }).compileComponents();
+    });
+    TestBed.overrideComponent(AdminDashboardPage, {
+      remove: { imports: [ChartComponent] },
+      add: { imports: [MockChartComponent] },
+    });
+    await TestBed.compileComponents();
   });
 
   const render = () => {
@@ -42,7 +53,7 @@ describe('AdminDashboardPage', () => {
     });
 
     const fixture = render();
-    const charts = fixture.debugElement.queryAll(By.directive(ChartComponent));
+    const charts = fixture.debugElement.queryAll(By.directive(MockChartComponent));
     expect(charts.length).toBe(3);
 
     const options = charts.map((chart) => chart.componentInstance.option);
@@ -65,7 +76,7 @@ describe('AdminDashboardPage', () => {
     });
 
     const fixture = render();
-    const charts = fixture.debugElement.queryAll(By.directive(ChartComponent));
+    const charts = fixture.debugElement.queryAll(By.directive(MockChartComponent));
     expect(charts.length).toBe(3);
     const options = charts.map((chart) => chart.componentInstance.option);
     expect((options[0]?.xAxis as { data: string[] }).data).toEqual([]);
