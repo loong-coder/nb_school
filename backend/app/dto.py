@@ -1,4 +1,4 @@
-from app.models import Course, Subject, User
+from app.models import Course, Subject, User, Video
 from app.responses import to_millis
 
 
@@ -76,4 +76,25 @@ def course_dto(
         "subjectParentName": subject_parent_name,
         "createUserName": create_user_name,
         "isCollect": is_collect,
+    }
+
+
+def video_dto(video: Video) -> dict:
+    return {
+        "id": video.id,
+        "courseId": video.course_id,
+        "title": video.title,
+        "videoSource": video.video_source,
+        "videoOriginalName": video.video_original_name,
+        "sort": video.sort,
+        "praiseCount": video.praise_count,
+        "playCount": video.play_count,
+        "duration": float(video.duration) if video.duration is not None else None,
+        "status": video.status,
+        "size": video.size,
+        "deleted": video.deleted,
+        "createUserId": video.create_user_id,
+        "createDate": to_millis(video.create_date),
+        "updateUserId": video.update_user_id,
+        "updateDate": to_millis(video.update_date),
     }

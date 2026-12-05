@@ -8,4 +8,5 @@ from . import courses  # noqa: E402,F401
 from . import files  # noqa: E402,F401
 from . import subjects  # noqa: E402,F401
 from . import users  # noqa: E402,F401
+from . import videos  # noqa: E402,F401
 
