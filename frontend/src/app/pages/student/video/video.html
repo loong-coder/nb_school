@@ -1,0 +1,92 @@
+<div class="video-page">
+  <div class="breadcrumb">
+    <a routerLink="/">首页</a>
+    <span>/</span>
+    <a routerLink="/courses">课程</a>
+    <span>/</span>
+    <span>{{ course()?.title }}</span>
+  </div>
+
+  <div class="video-layout">
+    <section class="player-panel">
+      <h3>{{ selected()?.title || '课程视频' }}</h3>
+      <video #player class="player" controls [src]="selected()?.videoSource || ''"></video>
+      <div class="actions">
+        <button nz-button nzType="text" class="like-btn" (click)="toggleLike()">
+          <nz-icon nzType="like" [class.liked]="thumbUp()" />
+          点赞 {{ thumbCount() }}
+        </button>
+        <button nz-button nzType="text" class="collect-btn" (click)="toggleCollect()">
+          <nz-icon nzType="star" [class.collected]="collected()" />
+          {{ collected() ? '已收藏' : '收藏' }}
+        </button>
+      </div>
+    </section>
+
+    <aside class="chapter-panel">
+      <h3>课程目录（共 {{ videos().length }} 集）</h3>
+      @if (videos().length) {
+        <ul class="chapter-list">
+          @for (video of videos(); track video.id) {
+            <li
+              class="chapter-item"
+              [class.active]="selected()?.id === video.id"
+              (click)="selectVideo(video)"
+            >
+              {{ video.title }}
+            </li>
+          }
+        </ul>
+      } @else {
+        <nz-empty nzNotFoundContent="暂无章节" />
+      }
+    </aside>
+  </div>
+
+  <section class="comments-panel">
+    <h3>评论（{{ commentTotal() }}）</h3>
+
+    <div class="comment-form">
+      <nz-avatar nzText="我" />
+      <textarea
+        nz-input
+        rows="3"
+        maxlength="500"
+        placeholder="发一条友善的评论"
+        [(ngModel)]="commentText"
+      ></textarea>
+      <button
+        nz-button
+        nzType="primary"
+        [nzLoading]="submittingComment()"
+        (click)="submitComment()"
+      >
+        发布
+      </button>
+    </div>
+
+    @if (comments().length) {
+      @for (comment of comments(); track comment.id) {
+        <div class="comment-item">
+          <nz-avatar [nzText]="comment.userName.charAt(0)" />
+          <div class="comment-body">
+            <div class="comment-meta">
+              <span>{{ comment.userName }}</span>
+              <span>{{ formatMillis(comment.createDate) }}</span>
+            </div>
+            <p>{{ comment.comment }}</p>
+          </div>
+        </div>
+      }
+      <nz-pagination
+        class="comment-pager"
+        [nzPageIndex]="commentPage()"
+        [nzTotal]="commentTotal()"
+        [nzPageSize]="commentSize"
+        (nzPageIndexChange)="onCommentPage($event)"
+      />
+    } @else {
+      <nz-empty nzNotFoundContent="暂无评论" />
+    }
+  </section>
+</div>
