@@ -6,6 +6,7 @@ from app import create_app
 from app.db import get_session
 from app.models import Base, User, utcnow
 from app.responses import BusinessError, ok, request_data
+from tests.fakes import FakeStorage
 
 
 @pytest.fixture()
@@ -14,7 +15,12 @@ def redis_client():
 
 
 @pytest.fixture()
-def app(redis_client):
+def fake_storage():
+    return FakeStorage()
+
+
+@pytest.fixture()
+def app(redis_client, fake_storage):
     app = create_app(
         {
             "TESTING": True,
@@ -24,6 +30,7 @@ def app(redis_client):
                 "connect_args": {"check_same_thread": False},
             },
             "REDIS_CLIENT": redis_client,
+            "STORAGE_OVERRIDE": fake_storage,
         }
     )
 

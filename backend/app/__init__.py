@@ -6,6 +6,7 @@ from app.api import api_bp
 from app.config import Config
 from app.db import close_session, init_engine
 from app.responses import BusinessError, fail
+from app.storage import init_storage
 
 
 def _init_redis(app: Flask) -> None:
@@ -27,6 +28,7 @@ def create_app(test_config: dict | None = None) -> Flask:
     app.json.ensure_ascii = False
     init_engine(app)
     _init_redis(app)
+    init_storage(app)
     app.register_blueprint(api_bp)
     app.teardown_appcontext(close_session)
 

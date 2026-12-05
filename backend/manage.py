@@ -5,6 +5,7 @@ from sqlalchemy.engine import make_url
 
 from app import create_app
 from app.models import Base
+from app.storage import get_storage
 
 
 def ensure_database(app) -> None:
@@ -43,6 +44,7 @@ def main() -> None:
         if args.command == "init-db":
             ensure_database(app)
             init_schema(app)
+            get_storage().ensure_bucket()
             print("init-db: done")
 
 
