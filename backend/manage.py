@@ -16,7 +16,7 @@ def ensure_database(app) -> None:
         return
 
     database = url.database
-    server_url = url.set(database=None)
+    server_url = url.set(database="")
     engine = create_engine(server_url)
     try:
         with engine.connect() as connection:
