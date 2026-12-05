@@ -1,6 +1,6 @@
 # nb_school
 
-智慧教育在线学习平台：把原 Java + Vue 的 wisdom 平台迁移到 **Flask + Angular(ng-zorro)**，对象存储由阿里云 OSS 换成本地 **MinIO**。
+智慧教育在线学习平台：把原 Java + Vue 的 wisdom 平台迁移到 **Flask + Angular(ng-zorro)**，对象存储由阿里云 OSS 换成本地 **MinIO**。后端 37 个接口、学生端与管理端页面均已实现并通过自动化测试。
 
 - 功能规格：`docs/docs/design/00~10-*.md`
 - 迁移设计：`docs/superpowers/specs/2026-12-05-wisdom-migration-design.md`
@@ -21,7 +21,12 @@ nb_school/
 │   ├── manage.py            # init-db [--seed]
 │   ├── run.py               # dev server
 │   └── requirements.txt
-├── frontend/                # Angular 22 + ng-zorro
+├── frontend/                # Angular 22 + ng-zorro（单应用双区域）
+│   ├── src/app/core/        # 会话、ApiService、拦截器、守卫
+│   ├── src/app/shared/      # 验证码、课程卡片、图表、改密表单
+│   ├── src/app/layout/      # 学生端/管理端布局
+│   ├── src/app/pages/       # 学生端与管理端页面
+│   ├── src/app/routes/      # 懒加载路由
 │   └── proxy.conf.json      # /api → http://localhost:5000
 └── docs/
 ```
@@ -90,7 +95,26 @@ npm install
 npm start        # http://localhost:4200，/api 代理到 5000
 ```
 
-当前前端处于迁移实施阶段；完整的学生端与管理端页面按 `docs/superpowers/plans/2026-12-05-nb-school-frontend.md` 实现。
+单 Angular 应用包含两个懒加载区域：
+
+| 区域 | 路由 | 页面 |
+|---|---|---|
+| 学生端 | `/` | 首页：好课推荐 + 最新课程 |
+| 学生端 | `/courses` | 课程列表：分类筛选、搜索、分页、我的收藏 |
+| 学生端 | `/course/:courseId` | 视频学习：播放器、章节目录、评论、点赞、收藏（需登录） |
+| 学生端 | `/login` | 登录/注册（图形验证码） |
+| 学生端 | `/me` | 个人中心：修改密码 |
+| 管理端 | `/admin/login` | 管理员/教师登录（学生账号被拒绝） |
+| 管理端 | `/admin/dashboard` | 数据看板：用户增长折线、课程分布饼图、浏览量 TOP10（仅管理员） |
+| 管理端 | `/admin/users` | 用户管理：搜索、分页、新增/编辑、禁用/启用、头像（仅管理员） |
+| 管理端 | `/admin/subjects` | 两级课程分类：懒加载子分类、新增/编辑 |
+| 管理端 | `/admin/courses` | 课程管理：筛选、新增/编辑、级联分类、讲师、封面上传、章节入口 |
+| 管理端 | `/admin/courses/:courseId/videos` | 章节管理：新增/编辑/删除、视频上传、时长/大小采集 |
+| 管理端 | `/admin/me` | 个人中心：修改密码 |
+
+教师登录后落到 `/admin/courses`：菜单仅「内容管理」，课程/章节仅本人数据，讲师字段锁定本人。
+
+> 若后端改用 `PORT=5001`，请同步修改 `frontend/proxy.conf.json` 的 target，否则 `/api` 会代理到 5000 失败。
 
 ## 测试
 
@@ -103,7 +127,7 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-后端测试覆盖 37 个接口、教师隔离、可选登录、验证码一次性、点赞/收藏唯一性、上传边界与端到端业务链。
+后端测试（106 项）覆盖 37 个接口、教师隔离、可选登录、验证码一次性、点赞/收藏唯一性、上传边界与端到端业务链；前端测试（80 项）覆盖核心服务/拦截器/守卫、共享组件与全部学生端/管理端页面。`ng build` 成功；管理端图表（ECharts）在 `/admin` 懒加载块中。
 
 ## 与设计文档的已知偏差
 
