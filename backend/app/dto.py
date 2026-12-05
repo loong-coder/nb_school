@@ -1,4 +1,4 @@
-from app.models import Course, Subject, User, Video
+from app.models import Comment, Course, Subject, User, Video
 from app.responses import to_millis
 
 
@@ -97,4 +97,19 @@ def video_dto(video: Video) -> dict:
         "createDate": to_millis(video.create_date),
         "updateUserId": video.update_user_id,
         "updateDate": to_millis(video.update_date),
+    }
+
+
+def comment_dto(comment: Comment, user_name: str) -> dict:
+    return {
+        "id": comment.id,
+        "courseId": comment.course_id,
+        "userId": comment.user_id,
+        "userName": user_name,
+        "comment": comment.comment,
+        "deleted": comment.deleted,
+        "createUserId": comment.create_user_id,
+        "createDate": to_millis(comment.create_date),
+        "updateUserId": comment.update_user_id,
+        "updateDate": to_millis(comment.update_date),
     }
