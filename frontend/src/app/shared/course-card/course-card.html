@@ -1,0 +1,27 @@
+<div class="course-card">
+  <a class="cover-link" [routerLink]="['/course', course.id]">
+    <img
+      class="cover"
+      [src]="course.cover || '/course-placeholder.svg'"
+      [alt]="course.title"
+    />
+  </a>
+  <div class="card-body">
+    <a class="title" [routerLink]="['/course', course.id]">{{ course.title }}</a>
+    <span class="views">
+      <nz-icon nzType="eye" />
+      {{ course.viewCount || 0 }}
+    </span>
+  </div>
+  @if (showCollect) {
+    <button
+      nz-button
+      nzType="text"
+      class="collect"
+      (click)="collectChange.emit(course)"
+    >
+      <nz-icon nzType="star" />
+      {{ course.isCollect ? '已收藏' : '收藏' }}
+    </button>
+  }
+</div>

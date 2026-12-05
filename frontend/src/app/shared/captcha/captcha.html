@@ -1,0 +1,19 @@
+<div class="captcha-row">
+  <input
+    nz-input
+    class="captcha-input"
+    maxlength="5"
+    placeholder="验证码"
+    [ngModel]="code"
+    (ngModelChange)="onCodeInput($event)"
+  />
+  @if (captchaImg) {
+    <img
+      class="captcha-img"
+      [src]="captchaImg"
+      alt="验证码"
+      title="点击刷新"
+      (click)="refresh()"
+    />
+  }
+</div>
