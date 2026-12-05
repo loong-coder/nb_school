@@ -4,7 +4,9 @@ from sqlalchemy import create_engine, text
 from sqlalchemy.engine import make_url
 
 from app import create_app
+from app.db import get_session
 from app.models import Base
+from app.seed import seed_all
 from app.storage import get_storage
 
 
@@ -36,7 +38,8 @@ def init_schema(app) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description="nb_school backend management")
     subparsers = parser.add_subparsers(dest="command", required=True)
-    subparsers.add_parser("init-db", help="create database and tables")
+    init_parser = subparsers.add_parser("init-db", help="create database and tables")
+    init_parser.add_argument("--seed", action="store_true", help="insert demo data")
 
     args = parser.parse_args()
     app = create_app()
@@ -44,7 +47,10 @@ def main() -> None:
         if args.command == "init-db":
             ensure_database(app)
             init_schema(app)
-            get_storage().ensure_bucket()
+            storage = get_storage()
+            storage.ensure_bucket()
+            if args.seed:
+                seed_all(get_session(), storage)
             print("init-db: done")
 
 
