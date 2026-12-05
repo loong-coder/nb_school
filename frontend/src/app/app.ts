@@ -1,18 +1,10 @@
-import { Component, inject, signal } from '@angular/core';
-import { NzButtonModule } from 'ng-zorro-antd/button';
-import { HelloService } from './hello.service';
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
 
 @Component({
-  imports: [NzButtonModule],
+  imports: [RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
-export class App {
-  private readonly hello = inject(HelloService);
-  readonly message = signal('');
-
-  onFetch(): void {
-    this.hello.getHello().subscribe(res => this.message.set(res.message));
-  }
-}
+export class App {}
