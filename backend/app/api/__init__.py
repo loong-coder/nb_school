@@ -4,4 +4,5 @@ api_bp = Blueprint("api", __name__, url_prefix="/api")
 
 from . import auth  # noqa: E402,F401
 from . import files  # noqa: E402,F401
+from . import users  # noqa: E402,F401
 
