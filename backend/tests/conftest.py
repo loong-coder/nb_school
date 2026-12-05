@@ -3,6 +3,7 @@ from sqlalchemy.pool import StaticPool
 
 from app import create_app
 from app.db import get_session
+from app.models import Base
 from app.responses import BusinessError, ok, request_data
 
 
@@ -26,6 +27,9 @@ def app():
     @app.post("/api/__test/echo")
     def __test_echo():
         return ok(request_data())
+
+    with app.app_context():
+        Base.metadata.create_all(app.extensions["db_engine"])
 
     yield app
 
