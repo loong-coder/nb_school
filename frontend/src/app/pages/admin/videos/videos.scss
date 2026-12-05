@@ -1,0 +1,38 @@
+.videos-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 16px;
+  background: #fff;
+  border-radius: 10px;
+}
+
+.toolbar input {
+  width: 200px;
+}
+
+.video-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #595959;
+}
+
+.video-preview {
+  width: 100%;
+  max-height: 240px;
+  background: #000;
+  border-radius: 6px;
+}
