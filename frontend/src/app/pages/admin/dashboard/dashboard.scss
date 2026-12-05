@@ -1,0 +1,33 @@
+.dashboard-page h2 {
+  margin: 0 0 18px;
+  color: #262626;
+}
+
+.chart-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
+  gap: 18px;
+}
+
+.chart-card {
+  background: #fff;
+  border-radius: 10px;
+  padding: 16px;
+  height: 380px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
+}
+
+.chart-card.top {
+  grid-column: 1 / span 2;
+  height: 360px;
+}
+
+@media (max-width: 900px) {
+  .chart-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-card.top {
+    grid-column: auto;
+  }
+}

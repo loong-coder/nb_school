@@ -1,0 +1,15 @@
+<div class="dashboard-page">
+  <h2>数据看板</h2>
+
+  <div class="chart-grid">
+    <div class="chart-card growth">
+      <app-chart [option]="growthOption()" />
+    </div>
+    <div class="chart-card pie">
+      <app-chart [option]="pieOption()" />
+    </div>
+    <div class="chart-card top">
+      <app-chart [option]="topOption()" />
+    </div>
+  </div>
+</div>
