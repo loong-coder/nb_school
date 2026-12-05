@@ -1,4 +1,4 @@
-from app.models import Subject, User
+from app.models import Course, Subject, User
 from app.responses import to_millis
 
 
@@ -44,4 +44,36 @@ def subject_cascader_dto(subject: Subject, children: list[dict] | None = None) -
         "value": subject.id,
         "label": subject.title,
         "children": children or [],
+    }
+
+
+def course_dto(
+    course: Course,
+    teacher_name: str = "",
+    subject_name: str = "",
+    subject_parent_name: str = "",
+    create_user_name: str = "",
+    is_collect: bool = False,
+) -> dict:
+    return {
+        "id": course.id,
+        "teacherId": course.teacher_id,
+        "subjectId": course.subject_id,
+        "subjectParentId": course.subject_parent_id,
+        "title": course.title,
+        "price": course.price,
+        "lessonNum": course.lesson_num,
+        "cover": course.cover,
+        "viewCount": course.view_count,
+        "status": course.status,
+        "deleted": course.deleted,
+        "createUserId": course.create_user_id,
+        "createDate": to_millis(course.create_date),
+        "updateUserId": course.update_user_id,
+        "updateDate": to_millis(course.update_date),
+        "teacherName": teacher_name,
+        "subjectName": subject_name,
+        "subjectParentName": subject_parent_name,
+        "createUserName": create_user_name,
+        "isCollect": is_collect,
     }
