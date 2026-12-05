@@ -1,0 +1,57 @@
+.admin-shell {
+  min-height: 100vh;
+}
+
+.sider {
+  background: #001529;
+}
+
+.sider-brand {
+  height: 64px;
+  line-height: 64px;
+  padding: 0 20px;
+  color: #fff;
+  font-weight: 700;
+  font-size: 15px;
+  white-space: nowrap;
+  overflow: hidden;
+  background: #00101f;
+}
+
+.admin-header {
+  height: 64px;
+  padding: 0 24px;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.brand {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.site-link {
+  color: var(--brand);
+  text-decoration: none;
+  margin-right: 8px;
+}
+
+.username {
+  color: #262626;
+}
+
+.admin-content {
+  padding: 24px;
+  background: #f5f5f5;
+  min-height: calc(100vh - 64px);
+}

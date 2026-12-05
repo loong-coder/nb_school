@@ -16,9 +16,12 @@ export class MenuService {
   readonly menus: Signal<Menu[]> = this.menuState.asReadonly();
 
   load(): void {
-    this.api.get<Menu[]>('/menu/listAllMenu').subscribe((menus) => {
-      this.menuState.set(menus);
-      saveCachedMenus(menus);
+    this.api.get<Menu[]>('/menu/listAllMenu').subscribe({
+      next: (menus) => {
+        this.menuState.set(menus);
+        saveCachedMenus(menus);
+      },
+      error: () => this.loadFromCache(),
     });
   }
 

@@ -1,0 +1,60 @@
+<nz-layout class="admin-shell">
+  <nz-sider
+    class="sider"
+    nzTheme="dark"
+    nzCollapsible
+    [(nzCollapsed)]="collapsed"
+    [nzWidth]="220"
+  >
+    <div class="sider-brand">智慧教育 · 后台</div>
+    <ul nz-menu nzTheme="dark" nzMode="inline">
+      @if (auth.user()?.role === 1) {
+        <li nz-menu-item class="fixed-home" routerLink="/admin/dashboard">
+          <nz-icon nzType="home" />
+          <span>首页</span>
+        </li>
+      }
+      @for (menu of menuService.menus(); track menu.id) {
+        <li nz-submenu [nzTitle]="menu.title" [nzIcon]="menu.icon || ''">
+          <ul>
+            @for (child of menu.children; track child.id) {
+              <li nz-menu-item [routerLink]="child.path || '/'">
+                @if (child.icon) {
+                  <nz-icon [nzType]="child.icon" />
+                }
+                <span>{{ child.title }}</span>
+              </li>
+            }
+          </ul>
+        </li>
+      }
+    </ul>
+  </nz-sider>
+
+  <nz-layout>
+    <nz-header class="admin-header">
+      <span class="brand">智慧教育在线学习平台 · 管理后台</span>
+      <div class="header-right">
+        <a class="site-link" routerLink="/" target="_blank">网站</a>
+        <nz-avatar
+          [nzSrc]="auth.user()?.avatar || undefined"
+          [nzText]="auth.user()?.name?.charAt(0) || ''"
+        />
+        <span class="username">{{ auth.user()?.name }}</span>
+        <button nz-button nzType="text" nz-dropdown [nzDropdownMenu]="adminMenu">
+          账户 ▾
+        </button>
+        <nz-dropdown-menu #adminMenu="nzDropdownMenu">
+          <ul nz-menu>
+            <li nz-menu-item routerLink="/admin/me">个人中心</li>
+            <li nz-menu-item (click)="logout()">退出</li>
+          </ul>
+        </nz-dropdown-menu>
+      </div>
+    </nz-header>
+
+    <nz-content class="admin-content">
+      <router-outlet />
+    </nz-content>
+  </nz-layout>
+</nz-layout>
