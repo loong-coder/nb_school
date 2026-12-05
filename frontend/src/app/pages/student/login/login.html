@@ -1,0 +1,90 @@
+<div class="login-page">
+  <div class="login-card">
+    <h2>智慧教育在线学习平台</h2>
+    <p class="subtitle">凡有所学，皆有所得</p>
+
+    <nz-tabs [(nzSelectedIndex)]="tabIndex">
+      <nz-tab nzTitle="登录">
+        <form class="auth-form" [formGroup]="loginForm" (ngSubmit)="submitLogin()">
+          <label class="field">
+            <span>邮箱</span>
+            <input nz-input formControlName="email" placeholder="请输入邮箱" />
+          </label>
+          <label class="field">
+            <span>密码</span>
+            <input nz-input type="password" formControlName="passWord" placeholder="请输入密码" />
+          </label>
+          <div class="field">
+            <span>验证码</span>
+            <app-captcha
+              [code]="loginForm.controls.code.value"
+              (codeChange)="loginForm.controls.code.setValue($event)"
+              [randomCode]="loginForm.controls.randomCode.value"
+              (randomCodeChange)="loginForm.controls.randomCode.setValue($event)"
+            />
+          </div>
+          <button
+            nz-button
+            nzType="primary"
+            type="submit"
+            class="login-submit"
+            [nzLoading]="submitting"
+          >
+            登录
+          </button>
+        </form>
+      </nz-tab>
+
+      <nz-tab nzTitle="注册">
+        <form class="auth-form" [formGroup]="registerForm" (ngSubmit)="submitRegister()">
+          <label class="field">
+            <span>邮箱</span>
+            <input nz-input formControlName="email" placeholder="请输入邮箱" />
+          </label>
+          <label class="field">
+            <span>手机号</span>
+            <input nz-input formControlName="phoneNo" placeholder="请输入手机号" />
+          </label>
+          <label class="field">
+            <span>姓名</span>
+            <input nz-input formControlName="name" placeholder="请输入姓名" />
+          </label>
+          <div class="field">
+            <span>性别</span>
+            <nz-radio-group formControlName="gender">
+              <label nz-radio [nzValue]="true">男</label>
+              <label nz-radio [nzValue]="false">女</label>
+            </nz-radio-group>
+          </div>
+          <label class="field">
+            <span>密码</span>
+            <input nz-input type="password" formControlName="passWord" placeholder="6-12 位" />
+          </label>
+          <label class="field">
+            <span>确认密码</span>
+            <input nz-input type="password" formControlName="checkPass" placeholder="再次输入密码" />
+          </label>
+          <div class="field">
+            <span>验证码</span>
+            <app-captcha
+              #registerCaptcha
+              [code]="registerForm.controls.code.value"
+              (codeChange)="registerForm.controls.code.setValue($event)"
+              [randomCode]="registerForm.controls.randomCode.value"
+              (randomCodeChange)="registerForm.controls.randomCode.setValue($event)"
+            />
+          </div>
+          <button
+            nz-button
+            nzType="primary"
+            type="submit"
+            class="register-submit"
+            [nzLoading]="submitting"
+          >
+            注册
+          </button>
+        </form>
+      </nz-tab>
+    </nz-tabs>
+  </div>
+</div>

@@ -1,0 +1,45 @@
+.login-page {
+  display: flex;
+  justify-content: center;
+  padding: 32px 16px;
+}
+
+.login-card {
+  width: 440px;
+  padding: 28px 32px 20px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.08);
+}
+
+h2 {
+  margin: 0;
+  text-align: center;
+  color: var(--brand);
+}
+
+.subtitle {
+  margin: 6px 0 18px;
+  text-align: center;
+  color: var(--text-muted);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: #595959;
+}
+
+.login-submit,
+.register-submit {
+  width: 100%;
+  margin-top: 6px;
+}

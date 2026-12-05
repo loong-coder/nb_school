@@ -1,7 +1,14 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
+
+import { AuthService } from '../../../core/auth.service';
+import { PasswordFormComponent } from '../../../shared/password-form/password-form';
 
 @Component({
   selector: 'app-student-user-center',
-  template: '<h2>个人中心</h2>',
+  imports: [PasswordFormComponent],
+  templateUrl: './user-center.html',
+  styleUrl: './user-center.scss',
 })
-export class StudentUserCenterPage {}
+export class StudentUserCenterPage {
+  readonly auth = inject(AuthService);
+}
