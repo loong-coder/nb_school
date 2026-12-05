@@ -1,0 +1,63 @@
+<div class="courses-page">
+  <div class="filter-bar">
+    <div class="subject-tabs">
+      <span
+        class="subject-tab"
+        [class.active]="queryForm.subjectParentId === null"
+        (click)="selectSubject(null)"
+      >
+        全部
+      </span>
+      @for (subject of subjects(); track subject.id) {
+        <span
+          class="subject-tab"
+          [class.active]="queryForm.subjectParentId === subject.id"
+          (click)="selectSubject(subject.id)"
+        >
+          {{ subject.title }}
+        </span>
+      }
+    </div>
+
+    <div class="search-row">
+      <input
+        nz-input
+        placeholder="请输入课程名称"
+        [(ngModel)]="queryForm.title"
+        (keyup.enter)="search()"
+      />
+      <button nz-button nzType="primary" (click)="search()">搜索</button>
+    </div>
+  </div>
+
+  @if (auth.isLoggedIn()) {
+    <div class="my-collect">
+      <nz-switch
+        [ngModel]="queryForm.queryCollect"
+        (ngModelChange)="onMyCollectChange($event)"
+      />
+      <span>我的收藏</span>
+    </div>
+  }
+
+  @if (courses().length) {
+    <div class="course-grid">
+      @for (course of courses(); track course.id) {
+        <app-course-card
+          [course]="course"
+          [showCollect]="true"
+          (collectChange)="toggleCollect($event)"
+        />
+      }
+    </div>
+    <nz-pagination
+      class="pager"
+      [nzPageIndex]="pageNum()"
+      [nzTotal]="total()"
+      [nzPageSize]="pageSize"
+      (nzPageIndexChange)="onPage($event)"
+    />
+  } @else {
+    <nz-empty nzNotFoundContent="暂无课程" />
+  }
+</div>
