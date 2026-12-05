@@ -152,8 +152,9 @@ def test_change_password_success_and_old_token_still_valid(
         headers=student_headers,
     )
     assert resp.status_code == 200
-    assert login_as(client, redis_client, "student@test.com", "newpass1")["token"]
+    # 改密本身不吊销现有 token；先验证旧 token，再重新登录（新登录会轮换 Redis 中的 token）。
     assert client.get("/api/user/detail", headers=student_headers).status_code == 200
+    assert login_as(client, redis_client, "student@test.com", "newpass1")["token"]
 
 
 def test_list_all_teachers_admin_and_teacher_scope(client, admin_headers, teacher_headers, users):
