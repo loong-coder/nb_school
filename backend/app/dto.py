@@ -1,5 +1,10 @@
 from app.models import Comment, Course, Subject, SysMenu, User, Video
 from app.responses import to_millis
+from app.storage import get_storage
+
+
+def _asset_url(value: str | None) -> str | None:
+    return get_storage().asset_url(value)
 
 
 def user_dto(user: User) -> dict:
@@ -11,7 +16,7 @@ def user_dto(user: User) -> dict:
         "role": user.role,
         "phoneNo": user.phone_no,
         "disable": user.disable,
-        "avatar": user.avatar,
+        "avatar": _asset_url(user.avatar),
         "registerDate": to_millis(user.register_date),
         "lastLoginDate": to_millis(user.last_login_date),
         "updateDate": to_millis(user.update_date),
@@ -63,7 +68,7 @@ def course_dto(
         "title": course.title,
         "price": course.price,
         "lessonNum": course.lesson_num,
-        "cover": course.cover,
+        "cover": _asset_url(course.cover),
         "viewCount": course.view_count,
         "status": course.status,
         "deleted": course.deleted,
@@ -84,7 +89,7 @@ def video_dto(video: Video) -> dict:
         "id": video.id,
         "courseId": video.course_id,
         "title": video.title,
-        "videoSource": video.video_source,
+        "videoSource": _asset_url(video.video_source),
         "videoOriginalName": video.video_original_name,
         "sort": video.sort,
         "praiseCount": video.praise_count,

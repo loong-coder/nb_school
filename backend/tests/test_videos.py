@@ -295,3 +295,24 @@ def test_video_source_normalized_to_object_key(
     session.expire_all()
     video = session.scalar(select(Video).where(Video.title == "key章节"))
     assert video.video_source == "videos/a.mp4"
+
+
+def test_public_list_resolves_video_source_url(client, session, video_data):
+    video = video_data["video_first"]
+    expectations = [
+        ("videos/a.mp4", "http://minio.test/nb-school/videos/a.mp4"),
+        (
+            "http://old-host:9000/nb-school/videos/b.mp4",
+            "http://minio.test/nb-school/videos/b.mp4",
+        ),
+        ("http://x/v.mp4", "http://x/v.mp4"),
+        (None, None),
+    ]
+    for stored, expected in expectations:
+        video.video_source = stored
+        session.commit()
+        data = client.get(
+            f"/api/video/listVideoByCourseId/{video.course_id}"
+        ).get_json()["data"]
+        item = next(item for item in data if item["id"] == video.id)
+        assert item["videoSource"] == expected

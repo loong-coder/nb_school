@@ -223,3 +223,24 @@ def test_course_view_count_top_ten_reversed(client, admin_headers, session, publ
     assert data["counts"] == sorted(data["counts"])
     assert data["counts"][-1] == 100
     assert data["titles"][-1] == "公开课程0"
+
+
+def test_detail_resolves_cover_from_key_and_legacy_url(client, session, public_data):
+    course = public_data["courses"][0]
+    expectations = [
+        ("covers/a.png", "http://minio.test/nb-school/covers/a.png"),
+        (
+            "http://old-host:9000/nb-school/covers/b.png",
+            "http://minio.test/nb-school/covers/b.png",
+        ),
+        (
+            "https://cdn.example.com/covers/c.png",
+            "https://cdn.example.com/covers/c.png",
+        ),
+        (None, None),
+    ]
+    for stored, expected in expectations:
+        course.cover = stored
+        session.commit()
+        data = client.get(f"/api/course/queryCourseById/{course.id}").get_json()["data"]
+        assert data["cover"] == expected

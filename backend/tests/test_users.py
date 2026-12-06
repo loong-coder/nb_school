@@ -235,3 +235,20 @@ def test_avatar_normalized_to_object_key_on_add_and_update(
 
     session.expire_all()
     assert session.get(User, user.id).avatar == "avatars/b.png"
+
+
+def test_detail_resolves_avatar_url(client, admin_headers, session, users):
+    admin = users["admin"]
+    expectations = [
+        ("avatars/admin.png", "http://minio.test/nb-school/avatars/admin.png"),
+        (
+            "http://old-host:9000/nb-school/avatars/old.png",
+            "http://minio.test/nb-school/avatars/old.png",
+        ),
+        (None, None),
+    ]
+    for stored, expected in expectations:
+        admin.avatar = stored
+        session.commit()
+        data = client.get("/api/user/detail", headers=admin_headers).get_json()["data"]
+        assert data["avatar"] == expected
