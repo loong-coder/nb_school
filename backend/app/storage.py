@@ -2,15 +2,24 @@ import json
 import os
 import uuid
 from abc import ABC, abstractmethod
+from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
 
 from flask import current_app
 from minio import Minio
+from minio.datatypes import Part as MinioPart
 
 from app.responses import BusinessError
 
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "gif", "webp", "mp4"}
+
+
+@dataclass(frozen=True)
+class UploadedPart:
+    part_number: int
+    etag: str
+    size: int
 
 
 def sanitize_filename(filename: str | None) -> str:
@@ -18,8 +27,10 @@ def sanitize_filename(filename: str | None) -> str:
     return name[:100]
 
 
-def validate_upload(file_storage) -> None:
-    safe_name = sanitize_filename(file_storage.filename)
+def validate_file_name(filename: str | None) -> str:
+    if not isinstance(filename, str):
+        raise BusinessError(400, "Failed to store empty file.")
+    safe_name = sanitize_filename(filename)
     if not safe_name:
         raise BusinessError(400, "Failed to store empty file.")
     if "." not in safe_name:
@@ -27,6 +38,11 @@ def validate_upload(file_storage) -> None:
     extension = safe_name.rsplit(".", 1)[1].lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise BusinessError(400, "不支持的文件类型")
+    return safe_name
+
+
+def validate_upload(file_storage) -> None:
+    validate_file_name(file_storage.filename)
 
     stream = file_storage.stream
     stream.seek(0, os.SEEK_END)
@@ -53,6 +69,26 @@ class Storage(ABC):
 
     @abstractmethod
     def store_bytes(self, data: bytes, key: str, content_type: str) -> str:
+        raise NotImplementedError
+
+    @abstractmethod
+    def create_multipart(self, key: str, content_type: str) -> str:
+        raise NotImplementedError
+
+    @abstractmethod
+    def upload_part(
+        self, key: str, upload_id: str, part_number: int, data: bytes
+    ) -> str:
+        raise NotImplementedError
+
+    @abstractmethod
+    def list_parts(self, key: str, upload_id: str) -> list[UploadedPart]:
+        raise NotImplementedError
+
+    @abstractmethod
+    def complete_multipart(
+        self, key: str, upload_id: str, parts: list[UploadedPart]
+    ) -> str:
         raise NotImplementedError
 
 
@@ -114,6 +150,38 @@ class MinioStorage(Storage):
             BytesIO(data),
             length=len(data),
             content_type=content_type,
+        )
+        return self._url(key)
+
+    def create_multipart(self, key: str, content_type: str) -> str:
+        return self.client._create_multipart_upload(
+            self.bucket, key, {"Content-Type": content_type}
+        )
+
+    def upload_part(
+        self, key: str, upload_id: str, part_number: int, data: bytes
+    ) -> str:
+        return self.client._upload_part(
+            self.bucket, key, data, None, upload_id, part_number
+        )
+
+    def list_parts(self, key: str, upload_id: str) -> list[UploadedPart]:
+        result = self.client._list_parts(
+            self.bucket, key, upload_id, max_parts=10000
+        )
+        return [
+            UploadedPart(part.part_number, part.etag, part.size or 0)
+            for part in result.parts
+        ]
+
+    def complete_multipart(
+        self, key: str, upload_id: str, parts: list[UploadedPart]
+    ) -> str:
+        self.client._complete_multipart_upload(
+            self.bucket,
+            key,
+            upload_id,
+            [MinioPart(part.part_number, part.etag) for part in parts],
         )
         return self._url(key)
 
