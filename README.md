@@ -1,141 +1,170 @@
 # nb_school
 
-智慧教育在线学习平台：把原 Java + Vue 的 wisdom 平台迁移到 **Flask + Angular(ng-zorro)**，对象存储由阿里云 OSS 换成本地 **MinIO**。后端 37 个接口、学生端与管理端页面均已实现并通过自动化测试。
+智慧教育在线学习平台：**Flask + Angular（ng-zorro）** 全栈实现，覆盖学生端与管理端，支持课程浏览、视频学习、评论/点赞/收藏、后台内容管理、数据看板，以及基于 MinIO 的大文件分片上传。
 
-- 功能规格：`docs/docs/design/00~10-*.md`
-- 迁移设计：`docs/superpowers/specs/2026-12-05-wisdom-migration-design.md`
-- 实施计划：`docs/superpowers/plans/2026-12-05-nb-school-backend.md`、`...-frontend.md`
+## 技术栈
+
+| 层 | 技术 |
+|---|---|
+| 后端 | Python 3.11+、Flask 3、SQLAlchemy 2、MySQL 8、Redis、PyJWT、MinIO、Pillow |
+| 前端 | Angular 22、ng-zorro-antd 22、ECharts 6、Vitest |
+| 测试 | pytest（SQLite + fakeredis + FakeStorage 离线运行）、Vitest |
+
+## 功能概览
+
+- **统一登录**：图形验证码、JWT 鉴权、Redis 会话失效控制，学生/教师/管理员共用登录入口。
+- **学生端**：首页推荐、课程分类与搜索、课程详情、视频播放、章节目录、评论、点赞、收藏、个人中心。
+- **管理端**：数据看板（用户增长、课程分布、浏览量 TOP10）、用户管理、两级课程分类、课程管理、章节与视频管理，教师仅能维护本人课程。
+- **文件上传**：≤5 MiB 走普通上传；更大文件由前端自动切换为 MinIO 分片上传（init → chunk → merge）。
+- **单服务部署**：`make build` 将 Angular 产物复制到 `backend/app/static/`，由 Flask 同时提供 API 与 SPA。
 
 ## 目录结构
 
-```
+```text
 nb_school/
-├── backend/                 # Flask 后端
+├── backend/
 │   ├── app/
-│   │   ├── api/             # 蓝图：auth/users/subjects/courses/videos/comments/...
-│   │   ├── services/        # 业务逻辑
-│   │   ├── models.py        # 8 张表
-│   │   ├── seed.py          # 演示数据
-│   │   └── ...
-│   ├── tests/
-│   ├── manage.py            # init-db [--seed]
-│   ├── run.py               # dev server
+│   │   ├── api/              # REST 蓝图（auth/users/subjects/courses/videos/...）
+│   │   ├── services/         # 业务逻辑
+│   │   ├── models.py         # SQLAlchemy 模型
+│   │   ├── storage.py        # MinIO 存储与分片上传
+│   │   ├── seed.py           # 演示数据
+│   │   └── config.py         # 配置（支持 .env 覆盖）
+│   ├── tests/                # pytest 测试
+│   ├── manage.py             # init-db [--seed]
+│   ├── run.py                # 开发服务器
 │   └── requirements.txt
-├── frontend/                # Angular 22 + ng-zorro（单应用双区域）
-│   ├── src/app/core/        # 会话、ApiService、拦截器、守卫
-│   ├── src/app/shared/      # 验证码、课程卡片、图表、改密表单
-│   ├── src/app/layout/      # 学生端/管理端布局
-│   ├── src/app/pages/       # 学生端与管理端页面
-│   ├── src/app/routes/      # 懒加载路由
-│   └── proxy.conf.json      # /api → http://localhost:5000
-└── docs/
+├── frontend/
+│   ├── src/app/core/         # 会话、API、拦截器、守卫
+│   ├── src/app/shared/       # 验证码、课程卡片、图表、改密表单
+│   ├── src/app/layout/       # 学生端 / 管理端布局
+│   ├── src/app/pages/        # 页面组件
+│   ├── src/app/routes/       # 懒加载路由
+│   ├── src/tests/            # 前端单元测试
+│   └── proxy.conf.json       # 开发代理：/api → http://127.0.0.1:5000
+└── Makefile                  # 构建 / 启动 / 清理
 ```
 
 ## 环境要求
 
-- Python ≥ 3.15（仓库自带 `.venv`）
-- Node ≥ 20 / npm（当前 Node 26、npm 11）
-- 本地 MySQL 8.4、Redis、MinIO（配置见下）
+- Python 3.11+（开发环境为 3.15）
+- Node.js 20+ / npm（开发环境为 Node 26、npm 11）
+- MySQL 8、Redis、MinIO
+- 可选：GNU Make（用于一键构建与启动）
 
-## 本地服务
+## 快速开始
 
-| 服务 | 默认地址 | 账号 | 来源 |
-|---|---|---|---|
-| MySQL | 127.0.0.1:3306 | root / `Asd5421@` | `/Users/garen/soft/base/docker-compose.yml` |
-| Redis | 127.0.0.1:6379 | 无密码 | 同上 |
-| MinIO | http://127.0.0.1:9000（控制台 9001） | `minioadmin` / `OpsXlab@2024` | `/Users/garen/soft/minio/docker-compose.yml` |
-
-后端默认值集中在 `backend/app/config.py`；生产环境必须用环境变量覆盖密钥与账号。可参考 `backend/.env.example`（提交到仓库，仅本地开发默认值）。
-
-## 启动后端
+### 1. 准备后端环境
 
 ```bash
-# 首次：安装依赖
+python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt
 
-cd backend
-# 建库 + 建表 + 初始化 MinIO 桶 + 写入演示数据（幂等）
-../.venv/bin/python manage.py init-db --seed
-
-# 启动 dev server
-../.venv/bin/python run.py                 # 默认 5000
-PORT=5001 ../.venv/bin/python run.py       # 5000 被占用时
+# 复制配置模板，按实际环境修改数据库 / Redis / MinIO 连接信息
+cp backend/.env.example backend/.env
 ```
 
-> macOS 的「隔空播放接收器」常占用 5000 端口。可在 系统设置 → 通用 → 隔空播放与接力 中关闭，或改用 `PORT=5001`，同时修改 `frontend/proxy.conf.json` 的 target。
+启动 MySQL、Redis、MinIO（可使用 Docker Compose 或本机服务），然后初始化数据库与演示数据：
 
-### 种子账号（密码均为 `admin123`）
+```bash
+cd backend
+../.venv/bin/python manage.py init-db --seed
+```
 
-| 角色 | 邮箱 |
+`init-db --seed` 会创建数据库、建表、确保 MinIO 桶存在并写入演示数据；重复执行是幂等的。
+
+启动后端：
+
+```bash
+cd backend
+../.venv/bin/python run.py              # http://127.0.0.1:5000
+PORT=5001 ../.venv/bin/python run.py    # 自定义端口
+```
+
+### 2. 启动前端开发服务器
+
+```bash
+cd frontend
+npm ci
+npm start                                # http://localhost:4200
+```
+
+开发服务器通过 `frontend/proxy.conf.json` 将 `/api` 代理到 `http://127.0.0.1:5000`。如后端改用其他端口，请同步修改该文件。
+
+### 3. 单服务运行（Flask 托管前端）
+
+```bash
+make build    # 构建 Angular 并复制到 backend/app/static/
+make serve    # 启动 Flask，访问 http://127.0.0.1:5000
+```
+
+其他 Makefile 目标：
+
+| 目标 | 作用 |
+|---|---|
+| `make build` | 安装前端依赖、构建前端、复制产物到 `backend/app/static/` |
+| `make run` | `build` + 启动 Flask |
+| `make serve` | 直接启动 Flask（需先构建） |
+| `make dev` | 并行启动后端 dev server 与 Angular dev server |
+| `make clean` | 删除前端构建产物与 `backend/app/static/` |
+
+## 演示账号
+
+密码均为 `admin123`：
+
+| 角色 | 账号 |
 |---|---|
 | 管理员 | `admin@gmail.com` |
 | 教师 | `teacher01@example.com` … `teacher05@example.com` |
 | 学生 | `student01@example.com` … `student30@example.com` |
 
-种子数据：36 用户、7 菜单、9 分类、23 课程、3 章节、9 评论、1 点赞、1 收藏。课程封面使用 MinIO 中生成的 `static/course-cover-placeholder.png`；原阿里云媒体已 404，不导入。
+种子数据包含 36 个用户、7 个菜单、9 个课程分类、23 门课程、3 个章节、9 条评论，以及点赞/收藏数据各 1 条。
 
-## 接口约定
+## API 约定
 
-- 基址：`/api`
-- 请求体：`{"data": {...}}`
-- 响应：`{"code": int, "message": str, "data": any}`；HTTP 状态与 `code` 一致
-- 时间：毫秒时间戳
-- 鉴权：`Authorization: <JWT>`（7 天）；Redis 保存 `TOKEN_{email}`，登出立即失效
-- 验证码：5 位、5 分钟一次性、忽略大小写；响应不含明文 code
-- 上传（≤5MiB）：`POST /api/file`（multipart 字段 `file`，管理员/教师），返回 MinIO URL；上限 1GB
-- 分片上传（>5MiB，前端自动启用）：`POST /api/file/upload/init` → `POST /api/file/upload/chunk`（multipart：`uploadId`/`partNumber`/`file`）→ `POST /api/file/upload/merge`；分片大小由后端返回（默认 5MiB），会话 Redis TTL 24h
-- 文件路径：`{yyyy}/{MM}/{dd}/{32位uuid}{文件名}`；桶 `nb-school` 匿名只读
+- 基址：`/api`，共 40 个路由。
+- 请求体：`{"data": {...}}`。
+- 响应：`{"code": int, "message": str, "data": any}`，HTTP 状态码与 `code` 一致。
+- 时间：毫秒时间戳。
+- 鉴权：`Authorization: <JWT>`（默认 7 天）；Redis 保存 `TOKEN_{email}`，登出后立即失效。
+- 验证码：5 位、5 分钟有效、一次性、忽略大小写；响应中不返回明文验证码。
+- 上传：普通上传 `POST /api/file`（multipart 字段 `file`）；大文件使用 `POST /api/file/upload/init` → `POST /api/file/upload/chunk` → `POST /api/file/upload/merge`。
+- 文件路径：`{yyyy}/{MM}/{dd}/{32位uuid}{文件名}`，MinIO 桶默认匿名只读。
 
-角色：管理员 role=1、教师 role=2、学生 role=3。教师只能维护本人课程/章节；看板统计与用户管理仅管理员。
-
-## 启动前端
-
-```bash
-cd frontend
-npm install
-npm start        # http://localhost:4200，/api 代理到 5000
-```
-
-单 Angular 应用包含两个懒加载区域：
-
-| 区域 | 路由 | 页面 |
-|---|---|---|
-| 学生端 | `/` | 首页：好课推荐 + 最新课程 |
-| 学生端 | `/courses` | 课程列表：分类筛选、搜索、分页、我的收藏 |
-| 学生端 | `/course/:courseId` | 视频学习：播放器、章节目录、评论、点赞、收藏（需登录） |
-| 学生端 | `/login` | 登录/注册（图形验证码） |
-| 学生端 | `/me` | 个人中心：修改密码 |
-| 管理端 | `/admin/login` | 管理员/教师登录（学生账号被拒绝） |
-| 管理端 | `/admin/dashboard` | 数据看板：用户增长折线、课程分布饼图、浏览量 TOP10（仅管理员） |
-| 管理端 | `/admin/users` | 用户管理：搜索、分页、新增/编辑、禁用/启用、头像（仅管理员） |
-| 管理端 | `/admin/subjects` | 两级课程分类：懒加载子分类、新增/编辑 |
-| 管理端 | `/admin/courses` | 课程管理：筛选、新增/编辑、级联分类、讲师、封面上传、章节入口 |
-| 管理端 | `/admin/courses/:courseId/videos` | 章节管理：新增/编辑/删除、视频上传、时长/大小采集 |
-| 管理端 | `/admin/me` | 个人中心：修改密码 |
-
-教师登录后落到 `/admin/courses`：菜单仅「内容管理」，课程/章节仅本人数据，讲师字段锁定本人。
-
-> 若后端改用 `PORT=5001`，请同步修改 `frontend/proxy.conf.json` 的 target，否则 `/api` 会代理到 5000 失败。
+角色：管理员 `role=1`、教师 `role=2`、学生 `role=3`。教师只能维护本人课程/章节；看板统计与用户管理仅管理员可用。
 
 ## 测试
 
 ```bash
-# 后端（离线：SQLite + fakeredis + FakeStorage）
+# 后端：141 项（离线使用 SQLite + fakeredis + FakeStorage）
 cd backend && ../.venv/bin/python -m pytest -v
 
-# 前端
+# 前端：116 项
 cd frontend && npx ng test --watch=false
-cd frontend && npx ng build
+
+# 前端生产构建
+cd frontend && npm run build
 ```
 
-后端测试（129 项）覆盖 40 个接口、教师隔离、可选登录、验证码一次性、点赞/收藏唯一性、上传边界与端到端业务链；前端测试（83 项）覆盖核心服务/拦截器/守卫、共享组件与全部学生端/管理端页面。`ng build` 成功；管理端图表（ECharts）在 `/admin` 懒加载块中。
+## 配置说明
 
-## 与设计文档的已知偏差
+后端配置集中在 `backend/app/config.py`，可通过 `backend/.env` 覆盖。主要环境变量：
 
-- 错误码：HTTP 状态与 body `code` 一致；登录失败用 400，401 只表示会话失效。
-- 验证码不返回明文；注册也校验验证码；密码使用强哈希（非 MD5）。
-- 字段长度按新栈放宽（`pass_word` 255、URL 类 1024）。
-- 菜单图标为 ng-zorro 名称，路径改为 `/admin/*`；原「首页/数据看板」重复入口合并。
-- 公开课程接口对无效 token 按匿名处理；未登录 `queryCollect=true` 返回空分页。
+| 变量 | 说明 |
+|---|---|
+| `SECRET_KEY` / `JWT_SECRET` | Flask 与 JWT 密钥，生产环境必须修改 |
+| `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE` | MySQL 连接 |
+| `REDIS_URL` | Redis 连接地址 |
+| `MINIO_ENDPOINT` / `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY` / `MINIO_BUCKET` | MinIO 连接与桶名 |
+| `MINIO_PUBLIC_URL` | 文件公开访问前缀 |
+| `MAX_CONTENT_LENGTH` | 单次请求上限（默认 1 GiB） |
+| `UPLOAD_CHUNK_SIZE` | 分片大小（默认 5 MiB） |
+| `UPLOAD_SESSION_TTL_SECONDS` | 分片会话 TTL（默认 24 小时） |
 
-更多细节见迁移设计 §8。
+> 生产环境请务必通过环境变量或 `.env` 覆盖全部密钥与数据库/对象存储账号，不要使用仓库中的开发默认值。
+
+## 说明
+
+- `frontend/dist/`、`backend/app/static/`、`node_modules/`、`.venv/`、`__pycache__/` 等均为构建/运行产物，已在 `.gitignore` 中忽略。
+- 本项目仓库仅保留后端 Python 与前端 Angular 源码及必要配置；设计文档、实施计划与本地 IDE/助手配置不入库。
+- 项目使用 Apache License 2.0，详见 `LICENSE`。

@@ -1,9 +1,60 @@
-.venv/
+# --- Python ---
 __pycache__/
-*.pyc
-.idea/
-node_modules/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.egg-info/
+.eggs/
+build/
 dist/
-.DS_Store
+
+# --- Node / Angular ---
+node_modules/
+frontend/.angular/
+frontend/dist/
+coverage/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.pnpm-debug.log*
+
+# --- Local runtime data / secrets ---
 .env
-backend/*.sqlite3
+.env.*
+!.env.example
+*.sqlite3
+*.sqlite
+*.db
+*.log
+*.rdb
+*.pid
+
+# --- Frontend build served by Flask ---
+backend/app/static/
+
+# --- IDE / OS / assistant tooling ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+.mcp.json
+.claude/
+.superpowers/
+
+# --- Design docs, plans and boilerplate docs (source code only) ---
+docs/
+frontend/README.md
+
+# --- Local uploads ---
+uploads/
+backend/uploads/
