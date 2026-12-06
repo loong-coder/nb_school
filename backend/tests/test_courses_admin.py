@@ -278,3 +278,35 @@ def test_admin_can_edit_any_course(client, admin_headers, session, course_factor
     updated = session.get(Course, course.id)
     assert updated.title == "管理员改过"
     assert updated.status == 1
+
+
+def test_course_cover_normalized_to_object_key(
+    client, admin_headers, session, users, course_factory
+):
+    base = {
+        "teacherId": users["teacher"].id,
+        "subjectId": course_factory["child"].id,
+        "subjectParentId": course_factory["parent"].id,
+        "lessonNum": 1,
+        "status": 1,
+    }
+    cases = [
+        ("MinIO封面课程", "http://minio.test/nb-school/covers/a.png", "covers/a.png"),
+        (
+            "外链封面课程",
+            "https://cdn.example.com/covers/a.png",
+            "https://cdn.example.com/covers/a.png",
+        ),
+    ]
+    for title, cover, _ in cases:
+        resp = client.post(
+            "/api/course/saveOrUpdate",
+            json={"data": {**base, "title": title, "cover": cover}},
+            headers=admin_headers,
+        )
+        assert resp.status_code == 200
+
+    session.expire_all()
+    for title, _, expected in cases:
+        course = session.scalar(select(Course).where(Course.title == title))
+        assert course.cover == expected

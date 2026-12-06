@@ -5,6 +5,7 @@ from app.dto import video_dto
 from app.models import User, Video, utcnow
 from app.responses import BusinessError, page_payload
 from app.services.course_service import _owned_course_or_403
+from app.storage import get_storage
 
 
 def _as_int(value) -> int | None:
@@ -55,7 +56,7 @@ def save_or_update(data: dict, actor: User) -> None:
         video = Video(
             course_id=course_id,
             title=data.get("title"),
-            video_source=data.get("videoSource"),
+            video_source=get_storage().object_key(data.get("videoSource")),
             video_original_name=data.get("videoOriginalName"),
             sort=_as_int(data.get("sort")),
             duration=_as_float(data.get("duration")),
@@ -79,7 +80,7 @@ def save_or_update(data: dict, actor: User) -> None:
     if "title" in data:
         video.title = data.get("title")
     if "videoSource" in data:
-        video.video_source = data.get("videoSource")
+        video.video_source = get_storage().object_key(data.get("videoSource"))
     if "videoOriginalName" in data:
         video.video_original_name = data.get("videoOriginalName")
     if "sort" in data:

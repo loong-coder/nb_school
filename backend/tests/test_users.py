@@ -1,5 +1,7 @@
 from datetime import datetime
 
+from sqlalchemy import select
+
 from app.models import User, utcnow
 
 
@@ -193,3 +195,43 @@ def test_user_growth_groups_by_date(client, admin_headers, session):
     assert resp.status_code == 200
     assert data["times"] == sorted(data["times"])
     assert data["series"][data["times"].index("2022-03-01")] == 2
+
+
+def test_avatar_normalized_to_object_key_on_add_and_update(
+    client, admin_headers, session
+):
+    resp = client.post(
+        "/api/user/add",
+        json={
+            "data": {
+                "email": "avatar@test.com",
+                "name": "头像老师",
+                "gender": True,
+                "phoneNo": "13700000011",
+                "passWord": "newpass1",
+                "role": 2,
+                "avatar": "http://minio.test/nb-school/avatars/a.png",
+            }
+        },
+        headers=admin_headers,
+    )
+    assert resp.status_code == 200
+
+    session.expire_all()
+    user = session.scalar(select(User).where(User.email == "avatar@test.com"))
+    assert user.avatar == "avatars/a.png"
+
+    resp = client.post(
+        "/api/user/update",
+        json={
+            "data": {
+                "id": user.id,
+                "avatar": "http://minio.test/nb-school/avatars/b.png",
+            }
+        },
+        headers=admin_headers,
+    )
+    assert resp.status_code == 200
+
+    session.expire_all()
+    assert session.get(User, user.id).avatar == "avatars/b.png"

@@ -273,3 +273,25 @@ def test_save_rejects_invalid_course(client, admin_headers):
     )
     assert resp.status_code == 404
     assert resp.get_json()["message"] == "课程不存在"
+
+
+def test_video_source_normalized_to_object_key(
+    client, admin_headers, session, video_data
+):
+    resp = client.post(
+        "/api/video/saveOrUpdate",
+        json={
+            "data": {
+                "courseId": video_data["course_one"].id,
+                "title": "key章节",
+                "videoSource": "http://minio.test/nb-school/videos/a.mp4",
+                "sort": 1,
+            }
+        },
+        headers=admin_headers,
+    )
+    assert resp.status_code == 200
+
+    session.expire_all()
+    video = session.scalar(select(Video).where(Video.title == "key章节"))
+    assert video.video_source == "videos/a.mp4"

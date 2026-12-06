@@ -5,6 +5,7 @@ from app.dto import course_dto
 from app.models import Course, Subject, User, utcnow
 from app.responses import BusinessError, page_payload
 from app.services import collect_service
+from app.storage import get_storage
 
 
 def _as_int(value) -> int | None:
@@ -125,7 +126,7 @@ def save_or_update(data: dict, actor: User) -> None:
             title=title,
             price=_as_int(data.get("price")),
             lesson_num=_as_int(data.get("lessonNum")),
-            cover=data.get("cover"),
+            cover=get_storage().object_key(data.get("cover")),
             view_count=0,
             status=_as_int(data.get("status")) or 2,
             deleted=False,
@@ -151,7 +152,7 @@ def save_or_update(data: dict, actor: User) -> None:
     if "lessonNum" in data:
         course.lesson_num = _as_int(data.get("lessonNum"))
     if "cover" in data:
-        course.cover = data.get("cover")
+        course.cover = get_storage().object_key(data.get("cover"))
     if "status" in data:
         course.status = _as_int(data.get("status")) or 2
     course.update_user_id = actor.id

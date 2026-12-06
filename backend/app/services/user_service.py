@@ -5,6 +5,7 @@ from app.dto import user_dto
 from app.models import User, utcnow
 from app.responses import BusinessError, page_payload
 from app.security import hash_password, verify_password
+from app.storage import get_storage
 
 
 def _as_int(value) -> int | None:
@@ -65,7 +66,7 @@ def add_user(data: dict) -> None:
         role=role,
         gender=True if gender is None else bool(gender),
         phone_no=phone_no,
-        avatar=data.get("avatar"),
+        avatar=get_storage().object_key(data.get("avatar")),
         register_date=now,
         create_date=now,
         disable=False,
@@ -85,9 +86,11 @@ def update_user(data: dict) -> None:
     if user is None or user.deleted:
         raise BusinessError(404, "用户不存在")
 
-    for field in ("name", "gender", "phoneNo", "disable", "avatar"):
+    for field in ("name", "gender", "phoneNo", "disable"):
         if field in data:
             setattr(user, field, data[field])
+    if "avatar" in data:
+        user.avatar = get_storage().object_key(data.get("avatar"))
     if "role" in data:
         role = _as_int(data.get("role"))
         if role not in (1, 2, 3):
