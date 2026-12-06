@@ -1,6 +1,16 @@
 import io
 import re
 
+CHUNK = 5 * 1024 * 1024
+
+
+def _init(client, headers, filename="video.mp4", size=CHUNK + 1):
+    return client.post(
+        "/api/file/upload/init",
+        json={"data": {"fileName": filename, "size": size}},
+        headers=headers,
+    )
+
 
 def _upload(client, headers, filename="a.png", data=b"abc"):
     return client.post(
@@ -54,3 +64,58 @@ def test_oversize_upload_returns_413_envelope(client, teacher_headers, app):
     resp = _upload(client, teacher_headers, "big.png", b"abc")
     assert resp.status_code == 413
     assert resp.get_json() == {"code": 413, "message": "文件过大", "data": None}
+
+
+def test_multipart_init_requires_login(client):
+    assert _init(client, {}).status_code == 401
+
+
+def test_student_cannot_init_multipart(client, student_headers):
+    assert _init(client, student_headers).status_code == 403
+
+
+def test_multipart_init_rejects_invalid_extension(client, teacher_headers):
+    resp = _init(client, teacher_headers, "virus.exe", 10)
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == "不支持的文件类型"
+
+
+def test_multipart_init_rejects_empty_size(client, teacher_headers):
+    resp = _init(client, teacher_headers, "a.mp4", 0)
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == "Failed to store empty file."
+
+
+def test_multipart_init_rejects_non_string_filename(client, teacher_headers):
+    resp = client.post(
+        "/api/file/upload/init",
+        json={"data": {"fileName": 123, "size": 10}},
+        headers=teacher_headers,
+    )
+    assert resp.status_code == 400
+
+
+def test_multipart_init_rejects_oversize(client, teacher_headers, app):
+    app.config["MAX_CONTENT_LENGTH"] = 200
+    resp = _init(client, teacher_headers, "a.mp4", 201)
+    assert resp.status_code == 413
+    assert resp.get_json()["message"] == "文件过大"
+
+
+def test_multipart_init_returns_chunk_info(client, teacher_headers, fake_storage):
+    resp = _init(client, teacher_headers, "课程.mp4", CHUNK + 1)
+    body = resp.get_json()
+    assert resp.status_code == 200
+    assert body["code"] == 200
+    data = body["data"]
+    assert data["chunkSize"] == CHUNK
+    assert data["totalChunks"] == 2
+    assert data["uploadId"] == "upload-1"
+    assert re.fullmatch(r"\d{4}/\d{2}/\d{2}/[0-9a-f]{32}课程\.mp4", data["key"])
+
+
+def test_multipart_init_sanitizes_filename(client, teacher_headers):
+    resp = _init(client, teacher_headers, "../../evil.mp4", 10)
+    assert resp.status_code == 200
+    assert ".." not in resp.get_json()["data"]["key"]
+    assert resp.get_json()["data"]["key"].endswith("evil.mp4")

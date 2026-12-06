@@ -1,9 +1,33 @@
-from flask import request
+import json
+import math
+import mimetypes
+
+from flask import current_app, request
 
 from app.api import api_bp
-from app.responses import BusinessError, ok
-from app.security import roles_required
-from app.storage import get_storage
+from app.responses import BusinessError, ok, request_data
+from app.security import current_user, roles_required
+from app.storage import build_object_key, get_storage, validate_file_name
+
+_UPLOAD_SESSION_PREFIX = "file:upload:"
+
+
+def _session_key(upload_id: str) -> str:
+    return f"{_UPLOAD_SESSION_PREFIX}{upload_id}"
+
+
+def _save_session(upload_id: str, session: dict) -> None:
+    ttl = current_app.config["UPLOAD_SESSION_TTL_SECONDS"]
+    current_app.extensions["redis"].setex(
+        _session_key(upload_id), ttl, json.dumps(session)
+    )
+
+
+def _load_session(upload_id: str) -> dict:
+    raw = current_app.extensions["redis"].get(_session_key(upload_id))
+    if not raw:
+        raise BusinessError(400, "上传会话不存在或已过期")
+    return json.loads(raw)
 
 
 @api_bp.post("/file")
@@ -13,3 +37,42 @@ def upload_file():
     if file is None or not file.filename:
         raise BusinessError(400, "Failed to store empty file.")
     return ok(get_storage().store(file))
+
+
+@api_bp.post("/file/upload/init")
+@roles_required(1, 2)
+def init_file_upload():
+    data = request_data()
+    file_name = validate_file_name(data.get("fileName"))
+    size = data.get("size")
+    if isinstance(size, bool) or not isinstance(size, int) or size <= 0:
+        raise BusinessError(400, "Failed to store empty file.")
+    if size > current_app.config["MAX_CONTENT_LENGTH"]:
+        raise BusinessError(413, "文件过大")
+    chunk_size = max(5 * 1024 * 1024, current_app.config["UPLOAD_CHUNK_SIZE"])
+    total_chunks = math.ceil(size / chunk_size)
+    if total_chunks > 10000:
+        raise BusinessError(413, "文件过大")
+    key = build_object_key(file_name)
+    content_type = mimetypes.guess_type(file_name)[0] or "application/octet-stream"
+    upload_id = get_storage().create_multipart(key, content_type)
+    _save_session(
+        upload_id,
+        {
+            "key": key,
+            "fileName": file_name,
+            "size": size,
+            "chunkSize": chunk_size,
+            "totalChunks": total_chunks,
+            "contentType": content_type,
+            "userId": current_user().id,
+        },
+    )
+    return ok(
+        {
+            "uploadId": upload_id,
+            "key": key,
+            "chunkSize": chunk_size,
+            "totalChunks": total_chunks,
+        }
+    )
