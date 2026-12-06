@@ -126,6 +126,16 @@ describe('AdminCoursesPage', () => {
     expect(fixture.nativeElement.textContent).toContain('后端-Java');
   });
 
+  it('renders the list in a card with status tags and total count', () => {
+    const fixture = render();
+
+    expect(fixture.nativeElement.querySelector('nz-table.table-card')).toBeTruthy();
+    const tag = fixture.nativeElement.querySelector('.ant-table-tbody nz-tag') as HTMLElement;
+    expect(tag.textContent?.trim()).toBe('已发布');
+    expect(tag.classList.contains('ant-tag-green')).toBe(true);
+    expect(fixture.nativeElement.textContent).toContain('共 1 条');
+  });
+
   it('filters, resets and pages', () => {
     const fixture = render();
     api.post.mockClear();

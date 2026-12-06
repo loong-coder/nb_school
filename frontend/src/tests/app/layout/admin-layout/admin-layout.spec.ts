@@ -96,6 +96,50 @@ describe('AdminLayout', () => {
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('内容管理');
     expect(fixture.nativeElement.querySelector('.fixed-home')).toBeNull();
+    expect(
+      fixture.nativeElement.querySelector('nz-footer.admin-footer')?.textContent,
+    ).toContain('© 2026 智慧教育在线学习平台');
+  });
+
+  it('reserves the rendered 71px footer height above the fold', () => {
+    const fixture = TestBed.createComponent(AdminLayout);
+    fixture.detectChanges();
+    const content = fixture.nativeElement.querySelector('.admin-content') as HTMLElement;
+    expect(getComputedStyle(content).minHeight).toBe(`${window.innerHeight - 64 - 71}px`);
+  });
+
+  it('renders the site copyright footer', () => {
+    const fixture = TestBed.createComponent(AdminLayout);
+    fixture.detectChanges();
+    const footer = fixture.nativeElement.querySelector(
+      'nz-footer.admin-footer',
+    ) as HTMLElement | null;
+    expect(footer).toBeTruthy();
+    expect(footer!.textContent!.trim()).toBe(
+      '© 2026 智慧教育在线学习平台 · 凡有所学，皆有所得',
+    );
+  });
+
+  it('offers a switch to the student site under personal center', async () => {
+    const fixture = TestBed.createComponent(AdminLayout);
+    fixture.detectChanges();
+
+    const trigger = fixture.nativeElement.querySelector('.user-trigger') as HTMLElement;
+    trigger.click();
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    fixture.detectChanges();
+
+    const items = Array.from(
+      document.querySelectorAll('.ant-dropdown-menu-item'),
+    ) as HTMLElement[];
+    expect(items.map((item) => item.textContent?.trim())).toEqual([
+      '个人中心',
+      '学生端',
+      '退出',
+    ]);
+
+    const studentEntry = items.find((item) => item.textContent?.trim() === '学生端')!;
+    expect(studentEntry.getAttribute('routerlink')).toBe('/');
   });
 
   it('logout clears session and menu cache', () => {

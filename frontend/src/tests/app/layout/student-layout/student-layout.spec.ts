@@ -1,12 +1,16 @@
-import { signal } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import { AuthService } from '../../../../app/core/auth.service';
 import { User } from '../../../../app/core/models';
 import { StudentLayout } from '../../../../app/layout/student-layout/student-layout';
+
+@Component({ template: '' })
+class BlankComponent {}
 
 const user: User = {
   id: 3,
@@ -38,7 +42,16 @@ describe('StudentLayout', () => {
     await TestBed.configureTestingModule({
       imports: [StudentLayout],
       providers: [
-        provideRouter([]),
+        provideRouter([
+          {
+            path: '',
+            component: StudentLayout,
+            children: [
+              { path: '', component: BlankComponent },
+              { path: 'courses', component: BlankComponent },
+            ],
+          },
+        ]),
         { provide: AuthService, useValue: auth },
       ],
     }).compileComponents();
@@ -88,6 +101,31 @@ describe('StudentLayout', () => {
     fixture.componentInstance.search();
 
     expect(navigate).toHaveBeenCalledWith(['/courses'], { queryParams: { title: 'java' } });
+  });
+
+  it('clears the courses nav highlight after returning home via the brand link', async () => {
+    const harness = await RouterTestingHarness.create();
+    await harness.navigateByUrl('/');
+    harness.detectChanges();
+
+    const layout = harness.routeNativeElement!;
+    const navItems = Array.from(
+      layout.querySelectorAll<HTMLElement>('.nav-menu .ant-menu-item'),
+    );
+    const courses = navItems.find((item) => item.textContent?.trim() === '课程')!;
+
+    courses.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(courses.classList.contains('active')).toBe(true);
+
+    const brand = layout.querySelector<HTMLElement>('.brand')!;
+    brand.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(courses.classList.contains('active')).toBe(false);
+    expect(courses.classList.contains('ant-menu-item-selected')).toBe(false);
   });
 
   it('submits the header search when Enter is pressed in the input', () => {

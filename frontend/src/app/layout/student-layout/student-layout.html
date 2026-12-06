@@ -3,7 +3,7 @@
     <div class="header-inner">
       <a class="brand" routerLink="/">智慧教育在线学习平台</a>
 
-      <ul nz-menu nzMode="horizontal" class="nav-menu">
+      <ul nz-menu nzMode="horizontal" class="nav-menu" [nzSelectable]="false">
         <li nz-menu-item routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
           首页
         </li>
@@ -39,10 +39,10 @@
             </button>
             <nz-dropdown-menu #userMenu="nzDropdownMenu">
               <ul nz-menu>
+                <li nz-menu-item routerLink="/me">个人中心</li>
                 @if (canManage()) {
                   <li nz-menu-item routerLink="/admin">管理后台</li>
                 }
-                <li nz-menu-item routerLink="/me">个人中心</li>
                 <li nz-menu-item (click)="logout()">退出</li>
               </ul>
             </nz-dropdown-menu>

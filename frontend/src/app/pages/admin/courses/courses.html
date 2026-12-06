@@ -15,41 +15,52 @@
     <button nz-button nzType="primary" (click)="openAdd()">新增</button>
   </div>
 
+  <ng-template #totalTemplate let-total>
+    <span class="total-text">共 {{ total }} 条</span>
+  </ng-template>
+
   @if (courses().length) {
     <nz-table
+      class="table-card"
       [nzData]="courses()"
       [nzFrontPagination]="false"
       [nzTotal]="total()"
       [nzPageIndex]="pageNum()"
       [nzPageSize]="pageSize"
+      [nzShowTotal]="totalTemplate"
       (nzPageIndexChange)="onPage($event)"
     >
       <thead>
         <tr>
-          <th>序号</th>
+          <th class="num">序号</th>
           <th>课程名称</th>
           <th>状态</th>
           <th>授课讲师</th>
           <th>分类</th>
-          <th>课时数</th>
+          <th class="num">课时数</th>
           <th>添加时间</th>
-          <th>浏览量</th>
+          <th class="num">浏览量</th>
           <th>操作</th>
         </tr>
       </thead>
       <tbody>
         @for (row of courses(); track row.id; let index = $index) {
           <tr>
-            <td>{{ (pageNum() - 1) * pageSize + index + 1 }}</td>
-            <td>{{ row.title }}</td>
-            <td>{{ statusText(row.status) }}</td>
-            <td>{{ row.teacherName }}</td>
-            <td>{{ row.subjectParentName }}-{{ row.subjectName }}</td>
-            <td>{{ row.lessonNum }}</td>
-            <td>{{ formatMillis(row.createDate) }}</td>
-            <td>{{ row.viewCount || 0 }}</td>
+            <td class="num index-cell">{{ (pageNum() - 1) * pageSize + index + 1 }}</td>
+            <td class="title-cell">{{ row.title }}</td>
             <td>
+              <nz-tag [nzColor]="row.status === 1 ? 'green' : 'orange'">
+                {{ statusText(row.status) }}
+              </nz-tag>
+            </td>
+            <td>{{ row.teacherName }}</td>
+            <td class="muted">{{ row.subjectParentName }}-{{ row.subjectName }}</td>
+            <td class="num">{{ row.lessonNum }}</td>
+            <td class="muted">{{ formatMillis(row.createDate) }}</td>
+            <td class="num">{{ row.viewCount || 0 }}</td>
+            <td class="actions-cell">
               <button nz-button nzType="link" (click)="openEdit(row)">编辑</button>
+              <span class="action-divider"></span>
               <a nz-button nzType="link" [routerLink]="['/admin/courses', row.id, 'videos']">
                 章节管理
               </a>
@@ -59,7 +70,9 @@
       </tbody>
     </nz-table>
   } @else {
-    <nz-empty nzNotFoundContent="暂无课程" />
+    <div class="table-card empty-card">
+      <nz-empty nzNotFoundContent="暂无课程" />
+    </div>
   }
 
   <nz-modal

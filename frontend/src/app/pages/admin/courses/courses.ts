@@ -11,6 +11,7 @@ import { NzModalModule } from 'ng-zorro-antd/modal';
 import { NzRadioModule } from 'ng-zorro-antd/radio';
 import { NzSelectModule } from 'ng-zorro-antd/select';
 import { NzTableModule } from 'ng-zorro-antd/table';
+import { NzTagModule } from 'ng-zorro-antd/tag';
 import { NzUploadModule, NzUploadXHRArgs } from 'ng-zorro-antd/upload';
 import { Subscription } from 'rxjs';
 
@@ -34,6 +35,7 @@ import { Course, Page, SubjectCascader, TeacherOption } from '../../../core/mode
     NzRadioModule,
     NzSelectModule,
     NzTableModule,
+    NzTagModule,
     NzUploadModule,
   ],
   templateUrl: './courses.html',
