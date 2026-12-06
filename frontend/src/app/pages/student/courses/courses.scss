@@ -7,52 +7,70 @@
 .filter-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 16px;
-  flex-wrap: wrap;
-  padding: 14px 16px;
+  padding: 12px 16px;
   background: #fff;
   border-radius: 10px;
 }
 
 .subject-tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.subject-tab {
-  cursor: pointer;
-  color: #595959;
-  padding-bottom: 4px;
-  border-bottom: 2px solid transparent;
-}
-
-.subject-tab.active {
-  color: var(--brand);
-  border-bottom-color: var(--brand);
-  font-weight: 600;
-}
-
-.search-row {
-  display: flex;
-  gap: 8px;
-}
-
-.search-row input {
-  width: 220px;
-}
-
-.my-collect {
+  flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.subject-tab {
+  flex: 0 0 auto;
+  padding: 4px 14px;
+  border-radius: 999px;
+  background: #f5f6f6;
   color: #595959;
+  line-height: 22px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+
+  &:hover {
+    background: #e9f7f5;
+    color: var(--brand-dark);
+  }
+}
+
+.subject-tab.active {
+  background: var(--brand);
+  color: #fff;
+  font-weight: 600;
+
+  &:hover {
+    background: var(--brand-dark);
+    color: #fff;
+  }
+}
+
+.my-collect {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 16px;
+  border-left: 1px solid #f0f0f0;
+  color: #595959;
+  white-space: nowrap;
 }
 
 .course-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 18px;
 }
 
@@ -65,5 +83,11 @@
 @media (max-width: 900px) {
   .course-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .course-grid {
+    grid-template-columns: 1fr;
   }
 }

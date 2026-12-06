@@ -35,9 +35,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
 
       if (code === 401) {
         clearSession();
-        router.navigate([
-          router.url.startsWith('/admin') ? '/admin/login' : '/login',
-        ]);
+        router.navigate(['/login']);
       } else if (code !== 0) {
         message.error(body?.message || '系统异常');
       }

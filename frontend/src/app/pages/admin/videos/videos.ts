@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { NzBreadCrumbModule } from 'ng-zorro-antd/breadcrumb';
@@ -39,6 +39,7 @@ export class AdminVideosPage implements OnInit {
   private readonly fileService = inject(FileService);
   private readonly message = inject(NzMessageService);
   private readonly route = inject(ActivatedRoute);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly videos = signal<Video[]>([]);
   readonly total = signal(0);
@@ -185,23 +186,25 @@ export class AdminVideosPage implements OnInit {
     });
   }
 
-  uploadVideo(item: NzUploadXHRArgs): Subscription {
+  uploadVideo = (item: NzUploadXHRArgs): Subscription => {
     const file = item.file.originFileObj ?? (item.postFile as File);
     this.form.videoOriginalName = file.name;
     this.form.size = file.size;
     this.form.duration = null;
+    this.cdr.markForCheck();
     this.readDuration(file);
 
     return this.fileService.upload(file).subscribe({
       next: (url) => {
         this.form.videoSource = url;
+        this.cdr.markForCheck();
         item.onSuccess?.(url, item.file, null);
       },
       error: (error) => {
         item.onError?.(error, item.file);
       },
     });
-  }
+  };
 
   formatDuration(seconds: number | null | undefined): string {
     return seconds === null || seconds === undefined ? '' : `${seconds.toFixed(1)} 秒`;
@@ -241,6 +244,7 @@ export class AdminVideosPage implements OnInit {
     element.onloadedmetadata = () => {
       if (Number.isFinite(element.duration)) {
         this.form.duration = element.duration;
+        this.cdr.markForCheck();
       }
       clearTimeout(timer);
       cleanup();

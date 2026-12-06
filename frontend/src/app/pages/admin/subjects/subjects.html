@@ -1,150 +1,220 @@
 <div class="subjects-page">
-  <div class="toolbar">
-    <input nz-input placeholder="课程分类" [(ngModel)]="queryTitle" />
-    <button nz-button nzType="primary" (click)="search()">查询</button>
-    <button nz-button nzType="primary" (click)="openAdd()">新增</button>
-  </div>
+  <header class="page-head">
+    <div class="page-heading">
+      <h2>课程主题</h2>
+      <p>管理课程分类的一级主题与二级主题</p>
+    </div>
+    <div class="page-stats">
+      <span class="stat"><strong>{{ parents().length }}</strong> 一级分类</span>
+      <span class="stat-divider"></span>
+      <span class="stat">
+        <strong>{{ countsLoaded() ? totalChildren() : '—' }}</strong> 二级主题
+      </span>
+    </div>
+  </header>
 
-  @if (subjects().length) {
-    <nz-table
-      [nzData]="subjects()"
-      [nzFrontPagination]="false"
-      [nzTotal]="total()"
-      [nzPageIndex]="pageNum()"
-      [nzPageSize]="pageSize"
-      (nzPageIndexChange)="onPage($event)"
-    >
-      <thead>
-        <tr>
-          <th></th>
-          <th>序号</th>
-          <th>课程分类</th>
-          <th>排序分</th>
-          <th>创建人</th>
-          <th>创建时间</th>
-          <th>修改人</th>
-          <th>上次修改时间</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        @for (row of subjects(); track row.id; let index = $index) {
-          <tr>
-            <td
-              nzShowExpand
-              [nzExpand]="!!expanded()[row.id]"
-              (nzExpandChange)="toggleExpand(row)"
-            ></td>
-            <td>{{ (pageNum() - 1) * pageSize + index + 1 }}</td>
-            <td>{{ row.title }}</td>
-            <td>{{ row.sort }}</td>
-            <td>{{ row.createUserName }}</td>
-            <td>{{ formatMillis(row.createDate) }}</td>
-            <td>{{ row.updateUserName }}</td>
-            <td>{{ formatMillis(row.updateDate) }}</td>
-            <td>
-              <button nz-button nzType="link" (click)="openEdit(row)">编辑</button>
-            </td>
-          </tr>
+  <section class="subject-card">
+    <div class="card-toolbar">
+      <nz-input-wrapper class="search-box" nzAllowClear>
+        <nz-icon nzInputPrefix nzType="search" />
+        <input
+          nz-input
+          [ngModel]="query()"
+          (ngModelChange)="onQueryChange($event)"
+          placeholder="搜索一级分类"
+          aria-label="搜索一级分类"
+        />
+      </nz-input-wrapper>
+    </div>
 
-          <tr [nzExpand]="!!expanded()[row.id]">
-            <td [attr.colspan]="9">
-              <nz-table
-                [nzData]="children()[row.id] || []"
-                [nzShowPagination]="false"
-                nzSize="small"
-              >
-                <thead>
-                  <tr>
-                    <th>二级分类</th>
-                    <th>排序分</th>
-                    <th>创建人</th>
-                    <th>操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  @for (child of children()[row.id] || []; track child.id) {
-                    <tr>
-                      <td>{{ child.title }}</td>
-                      <td>{{ child.sort }}</td>
-                      <td>{{ child.createUserName }}</td>
-                      <td>
-                        <button nz-button nzType="link" (click)="openEdit(child)">
-                          编辑
-                        </button>
-                      </td>
-                    </tr>
-                  }
-                </tbody>
-              </nz-table>
-            </td>
-          </tr>
-        }
-      </tbody>
-    </nz-table>
-  } @else {
-    <nz-empty nzNotFoundContent="暂无分类" />
-  }
-
-  <nz-modal
-    [(nzVisible)]="modalVisible"
-    [nzTitle]="modalTitle"
-    (nzOnCancel)="modalVisible = false"
-    (nzOnOk)="save()"
-  >
-    <ng-container *nzModalContent>
-      <div class="subject-form">
-        <div class="field">
-          <span>分类层级</span>
-          <nz-radio-group
-            [(ngModel)]="form.subjectLevel"
-            [nzDisabled]="editing"
-            (ngModelChange)="onLevelChange($event)"
-          >
-            <label nz-radio [nzValue]="1">一级分类</label>
-            <label nz-radio [nzValue]="2">二级分类</label>
-          </nz-radio-group>
+    <div class="panes">
+      <aside class="parent-pane" (contextmenu)="openBlankContextMenu($event)">
+        <div class="pane-caption">
+          <span>一级分类</span>
+          <span>{{ filteredParents().length }}</span>
         </div>
 
-        @if (form.subjectLevel === 1) {
-          <label class="field">
-            <span>一级分类名称</span>
-            <input nz-input [(ngModel)]="form.firstLevelName" placeholder="请输入一级分类" />
-          </label>
+        @if (loadingParents()) {
+          <div class="skeleton-list">
+            @for (row of [1, 2, 3, 4, 5]; track row) {
+              <nz-skeleton
+                [nzActive]="true"
+                [nzTitle]="false"
+                [nzParagraph]="{ rows: 1 }"
+              />
+            }
+          </div>
+        } @else {
+          <ul class="parent-list">
+            @for (parent of filteredParents(); track parent.id) {
+              <li class="parent-row" (contextmenu)="openRowContextMenu($event, parent)">
+                <button
+                  type="button"
+                  class="parent-select"
+                  [class.active]="parent.id === selectedId()"
+                  [attr.aria-current]="parent.id === selectedId() ? 'true' : null"
+                  (click)="selectParent(parent)"
+                >
+                  <nz-icon nzType="folder-open" />
+                  <span class="parent-name">{{ parent.title }}</span>
+                  @if (childCount(parent.id) !== null) {
+                    <span class="count-badge">{{ childCount(parent.id) }}</span>
+                  }
+                </button>
+              </li>
+            } @empty {
+              <li class="pane-empty">
+                <nz-icon nzType="inbox" />
+                <span>{{ query().trim() ? '没有匹配的分类' : '暂无一级分类，右键空白处新增' }}</span>
+              </li>
+            }
+          </ul>
         }
+      </aside>
 
-        @if (form.subjectLevel === 2) {
-          @if (editing) {
-            <label class="field">
-              <span>一级分类</span>
-              <input nz-input [ngModel]="form.firstLevelName" [disabled]="true" />
-            </label>
+      <section class="child-pane">
+        @if (selectedParent(); as parent) {
+          <header class="child-head">
+            <div>
+              <h3>{{ parent.title }}</h3>
+              <p>
+                {{ childCount(parent.id) ?? selectedChildren().length }} 个二级主题 ·
+                排序 {{ parent.sort }}
+              </p>
+            </div>
+          </header>
+
+          @if (selectedChildrenLoading()) {
+            <div class="skeleton-rows">
+              @for (row of [1, 2, 3]; track row) {
+                <nz-skeleton
+                  [nzActive]="true"
+                  [nzTitle]="false"
+                  [nzParagraph]="{ rows: 1 }"
+                />
+              }
+            </div>
+          } @else if (selectedChildrenError()) {
+            <div class="child-empty">
+              <nz-icon nzType="inbox" />
+              <p>二级主题加载失败</p>
+              <button nz-button (click)="retryChildren(parent)">重试</button>
+            </div>
+          } @else if (selectedChildren().length) {
+            <ul class="child-list">
+              @for (child of selectedChildren(); track child.id; let index = $index) {
+                <li class="child-row">
+                  <span class="child-order">
+                    {{ index + 1 < 10 ? '0' + (index + 1) : index + 1 }}
+                  </span>
+                  <span class="child-title">{{ child.title }}</span>
+                  <span class="sort-tag">排序 {{ child.sort }}</span>
+                  <span class="child-meta">
+                    @if (child.updateDate) {
+                      更新 {{ formatDay(child.updateDate) }}
+                    } @else if (child.createDate) {
+                      创建 {{ formatDay(child.createDate) }}
+                    }
+                  </span>
+                  <button
+                    type="button"
+                    class="row-edit"
+                    title="编辑主题"
+                    [attr.aria-label]="'编辑 ' + child.title"
+                    (click)="openEdit(child)"
+                  >
+                    <nz-icon nzType="edit" />
+                  </button>
+                </li>
+              }
+            </ul>
           } @else {
-            <label class="field">
-              <span>一级分类</span>
-              <nz-select [(ngModel)]="form.firstLevel" placeholder="请选择一级分类">
-                @for (item of firstLevels(); track item.id) {
-                  <nz-option [nzValue]="item.id" [nzLabel]="item.title" />
-                }
-              </nz-select>
-            </label>
+            <div class="child-empty">
+              <nz-icon nzType="inbox" />
+              <p>还没有二级主题</p>
+              <p class="empty-hint">右键左侧分类，新增二级主题</p>
+            </div>
           }
-
-          <label class="field">
-            <span>二级分类名称</span>
-            <input
-              nz-input
-              [(ngModel)]="form.secondLevelName"
-              placeholder="请输入二级分类"
-            />
-          </label>
+        } @else {
+          <div class="child-empty">
+            <nz-icon nzType="inbox" />
+            <p>{{ query().trim() ? '没有匹配的分类' : '从左侧选择一个一级分类' }}</p>
+          </div>
         }
-
-        <label class="field">
-          <span>排序分</span>
-          <input nz-input type="number" [(ngModel)]="form.sort" placeholder="请输入排序分值" />
-        </label>
-      </div>
-    </ng-container>
-  </nz-modal>
+      </section>
+    </div>
+  </section>
 </div>
+
+<nz-modal
+  [(nzVisible)]="modalVisible"
+  [nzTitle]="modalTitle"
+  nzOkText="保存"
+  nzCancelText="取消"
+  [nzOkDisabled]="!formValid || saving()"
+  [nzOkLoading]="saving()"
+  [nzCancelDisabled]="saving()"
+  [nzMaskClosable]="!saving()"
+  [nzKeyboard]="!saving()"
+  (nzOnCancel)="closeModal()"
+  (nzOnOk)="save()"
+>
+  <ng-container *nzModalContent>
+    <div class="subject-form">
+      @if (form.level === 2) {
+        <div class="context-chip">
+          <nz-icon nzType="folder-open" />
+          <span>{{ form.parentTitle }}</span>
+        </div>
+      }
+
+      <label class="field">
+        <span class="field-label">名称 <em>*</em></span>
+        <input
+          nz-input
+          [(ngModel)]="form.title"
+          (ngModelChange)="nameTouched = true"
+          [placeholder]="form.level === 1 ? '请输入一级分类名称' : '请输入二级主题名称'"
+          cdkFocusInitial
+        />
+        @if (nameTouched && !formValid) {
+          <span class="field-error">请输入名称</span>
+        }
+      </label>
+
+      <label class="field">
+        <span class="field-label">排序分</span>
+        <nz-input-number
+          [(ngModel)]="form.sort"
+          [nzMin]="0"
+          [nzStep]="1"
+          [nzPrecision]="0"
+          nzPlaceHolder="请输入排序分"
+        />
+        <span class="field-hint">数字越小越靠前</span>
+      </label>
+    </div>
+  </ng-container>
+</nz-modal>
+
+<nz-dropdown-menu #blankMenu="nzDropdownMenu">
+  <ul nz-menu>
+    <li nz-menu-item (click)="addParentFromMenu()">
+      <nz-icon nzType="plus" />
+      <span>新增一级分类</span>
+    </li>
+  </ul>
+</nz-dropdown-menu>
+
+<nz-dropdown-menu #rowMenu="nzDropdownMenu">
+  <ul nz-menu>
+    <li nz-menu-item (click)="addChildFromMenu()">
+      <nz-icon nzType="plus" />
+      <span>新增二级主题</span>
+    </li>
+    <li nz-menu-item (click)="editFromMenu()">
+      <nz-icon nzType="edit" />
+      <span>编辑分类</span>
+    </li>
+  </ul>
+</nz-dropdown-menu>

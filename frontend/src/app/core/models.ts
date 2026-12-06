@@ -65,6 +65,7 @@ export interface Subject {
 export interface SubjectCascader {
   value: number;
   label: string;
+  isLeaf?: boolean;
   children?: SubjectCascader[];
 }
 

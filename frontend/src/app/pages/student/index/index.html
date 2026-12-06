@@ -1,35 +1,21 @@
 <div class="home-page">
-  <div class="search-row">
-    <input
-      nz-input
-      placeholder="搜索从这里开始..."
-      [(ngModel)]="keyword"
-      (keyup.enter)="search()"
-    />
-    <button nz-button nzType="primary" (click)="search()">搜索</button>
-  </div>
-
   @if (hasCourses()) {
     <section class="course-section">
       <h3>好课推荐</h3>
-      @for (group of popular(); track $index) {
-        <div class="course-grid">
-          @for (course of group; track course.id) {
-            <app-course-card [course]="course" />
-          }
-        </div>
-      }
+      <div class="course-grid">
+        @for (course of popular(); track course.id) {
+          <app-course-card [course]="course" />
+        }
+      </div>
     </section>
 
     <section class="course-section">
       <h3>最新课程</h3>
-      @for (group of newest(); track $index) {
-        <div class="course-grid">
-          @for (course of group; track course.id) {
-            <app-course-card [course]="course" />
-          }
-        </div>
-      }
+      <div class="course-grid">
+        @for (course of newest(); track course.id) {
+          <app-course-card [course]="course" />
+        }
+      </div>
     </section>
   } @else {
     <nz-empty nzNotFoundContent="暂无课程" />

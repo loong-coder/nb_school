@@ -4,31 +4,44 @@
       <a class="brand" routerLink="/">智慧教育在线学习平台</a>
 
       <ul nz-menu nzMode="horizontal" class="nav-menu">
-        <li nz-menu-item routerLink="/">首页</li>
-        <li nz-menu-item routerLink="/courses">课程</li>
+        <li nz-menu-item routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+          首页
+        </li>
+        <li nz-menu-item routerLink="/courses" routerLinkActive="active">课程</li>
       </ul>
 
       <div class="header-actions">
-        <input
-          nz-input
-          class="search-input"
-          placeholder="搜索从这里开始..."
-          [(ngModel)]="keyword"
-          (keyup.enter)="search()"
-        />
+        <nz-input-wrapper class="search-box" nzAllowClear>
+          <nz-icon nzInputPrefix nzType="search" />
+          <input
+            nz-input
+            class="search-input"
+            placeholder="搜索从这里开始..."
+            [(ngModel)]="keyword"
+            (keyup.enter)="search()"
+          />
+        </nz-input-wrapper>
 
         @if (auth.user(); as currentUser) {
           <div class="user-area">
-            <nz-avatar
-              [nzSrc]="currentUser.avatar || undefined"
-              [nzText]="currentUser.name.charAt(0)"
-            />
-            <span class="user-name">{{ currentUser.name }}</span>
-            <button nz-button nzType="text" nz-dropdown [nzDropdownMenu]="userMenu">
-              账户 ▾
+            <button
+              type="button"
+              class="user-trigger"
+              nz-dropdown
+              [nzDropdownMenu]="userMenu"
+              nzTrigger="click"
+            >
+              <nz-avatar
+                [nzSrc]="currentUser.avatar || undefined"
+                [nzText]="currentUser.name.charAt(0)"
+              />
+              <span class="user-name">{{ currentUser.name }}</span>
             </button>
             <nz-dropdown-menu #userMenu="nzDropdownMenu">
               <ul nz-menu>
+                @if (canManage()) {
+                  <li nz-menu-item routerLink="/admin">管理后台</li>
+                }
                 <li nz-menu-item routerLink="/me">个人中心</li>
                 <li nz-menu-item (click)="logout()">退出</li>
               </ul>

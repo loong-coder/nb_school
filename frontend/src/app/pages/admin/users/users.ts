@@ -1,4 +1,4 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
 import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzInputModule } from 'ng-zorro-antd/input';
@@ -11,6 +11,7 @@ import { NzUploadModule, NzUploadXHRArgs } from 'ng-zorro-antd/upload';
 import { Subscription } from 'rxjs';
 
 import { ApiService } from '../../../core/api.service';
+import { AuthService } from '../../../core/auth.service';
 import { FileService } from '../../../core/file.service';
 import { formatMillis, genderText, roleText } from '../../../core/format';
 import { Page, User } from '../../../core/models';
@@ -39,9 +40,11 @@ const PASSWORD_VALIDATORS = [
 })
 export class AdminUsersPage implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly auth = inject(AuthService);
   private readonly fb = inject(FormBuilder);
   private readonly message = inject(NzMessageService);
   private readonly fileService = inject(FileService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly users = signal<User[]>([]);
   readonly total = signal(0);
@@ -151,6 +154,7 @@ export class AdminUsersPage implements OnInit {
   save(): void {
     if (this.form.invalid) {
       this.form.markAllAsTouched();
+      this.message.warning(this.validationMessage());
       return;
     }
 
@@ -181,10 +185,31 @@ export class AdminUsersPage implements OnInit {
   }
 
   private afterSave(): void {
+    const updatedSelf =
+      this.editingUserId !== null && this.editingUserId === this.auth.user()?.id;
     this.modalVisible = false;
     this.editing = false;
     this.message.success('保存成功');
+    if (updatedSelf) {
+      this.auth.refreshUser().subscribe({ error: () => undefined });
+    }
     this.load();
+  }
+
+  private validationMessage(): string {
+    if (this.form.controls.name.invalid) {
+      return '请输入姓名';
+    }
+    if (this.form.controls.email.invalid) {
+      return '请输入正确的邮箱';
+    }
+    if (this.form.controls.phoneNo.invalid) {
+      return '请输入手机号';
+    }
+    if (!this.editing && this.form.controls.passWord.invalid) {
+      return '密码长度需为 6-12 位';
+    }
+    return '请完善表单信息';
   }
 
   toggleDisable(user: User): void {
@@ -200,16 +225,17 @@ export class AdminUsersPage implements OnInit {
     });
   }
 
-  uploadAvatar(item: NzUploadXHRArgs): Subscription {
+  uploadAvatar = (item: NzUploadXHRArgs): Subscription => {
     const file = item.file.originFileObj ?? (item.postFile as File);
     return this.fileService.upload(file).subscribe({
       next: (url) => {
         this.form.controls.avatar.setValue(url);
+        this.cdr.markForCheck();
         item.onSuccess?.(url, item.file, null);
       },
       error: (error) => {
         item.onError?.(error, item.file);
       },
     });
-  }
+  };
 }

@@ -10,8 +10,9 @@ import {
   getToken,
   getStoredUser,
   getUserType,
-  saveSession,
+  saveToken,
   saveUser,
+  saveUserType,
 } from './session';
 
 @Injectable({ providedIn: 'root' })
@@ -36,15 +37,17 @@ export class AuthService {
     return this.userState()?.role === 1;
   }
 
-  login(payload: LoginPayload, userType: UserType): Observable<User> {
+  login(payload: LoginPayload): Observable<User> {
     return this.api.post<LoginResult>('/user/login', payload).pipe(
       switchMap((result) => {
-        saveSession(result.token, userType);
-        this.userTypeState.set(userType);
+        saveToken(result.token);
         return this.api.get<User>('/user/detail');
       }),
       tap((user) => {
+        const userType: UserType = user.role === 3 ? 'student' : 'admin';
+        saveUserType(userType);
         saveUser(user);
+        this.userTypeState.set(userType);
         this.userState.set(user);
       }),
     );

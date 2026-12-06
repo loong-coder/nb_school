@@ -15,7 +15,7 @@ export const adminGuard: CanActivateFn = () => {
   const router = inject(Router);
 
   if (!auth.isLoggedIn()) {
-    return router.createUrlTree(['/admin/login']);
+    return router.createUrlTree(['/login']);
   }
 
   const user = auth.user();
@@ -29,9 +29,9 @@ export const adminGuard: CanActivateFn = () => {
     map((loaded) =>
       loaded && (loaded.role === 1 || loaded.role === 2)
         ? true
-        : router.createUrlTree([loaded ? '/' : '/admin/login']),
+        : router.createUrlTree([loaded ? '/' : '/login']),
     ),
-    catchError(() => of(router.createUrlTree(['/admin/login']))),
+    catchError(() => of(router.createUrlTree(['/login']))),
   );
 };
 
@@ -47,11 +47,11 @@ export const adminOnlyGuard: CanActivateFn = () => {
     if (user.role === 2) {
       return router.createUrlTree(['/admin/courses']);
     }
-    return router.createUrlTree(['/admin/login']);
+    return router.createUrlTree(['/']);
   }
 
   if (!auth.isLoggedIn()) {
-    return router.createUrlTree(['/admin/login']);
+    return router.createUrlTree(['/login']);
   }
 
   return auth.ensureUser().pipe(
@@ -60,9 +60,9 @@ export const adminOnlyGuard: CanActivateFn = () => {
         return true;
       }
       return router.createUrlTree([
-        loaded?.role === 2 ? '/admin/courses' : '/admin/login',
+        loaded?.role === 2 ? '/admin/courses' : loaded ? '/' : '/login',
       ]);
     }),
-    catchError(() => of(router.createUrlTree(['/admin/login']))),
+    catchError(() => of(router.createUrlTree(['/login']))),
   );
 };

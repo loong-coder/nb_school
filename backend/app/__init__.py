@@ -1,12 +1,22 @@
+import os
+
 import redis as redis_lib
-from flask import Flask
-from werkzeug.exceptions import HTTPException
+from flask import Flask, abort, send_from_directory
+from flask.json.provider import DefaultJSONProvider
+from werkzeug.exceptions import HTTPException, NotFound
+from werkzeug.routing import PathConverter
 
 from app.api import api_bp
 from app.config import Config
 from app.db import close_session, init_engine
 from app.responses import BusinessError, fail
 from app.storage import init_storage
+
+
+class _FrontendPathConverter(PathConverter):
+    """Match SPA paths but never the /api namespace."""
+
+    regex = r"(?!api(?:/|$))[^/].*?"
 
 
 def _init_redis(app: Flask) -> None:
@@ -20,17 +30,37 @@ def _init_redis(app: Flask) -> None:
 
 
 def create_app(test_config: dict | None = None) -> Flask:
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder=None)
     app.config.from_object(Config)
     if test_config:
         app.config.update(test_config)
+    app.config.setdefault(
+        "FRONTEND_STATIC_DIR", os.path.join(app.root_path, "static")
+    )
 
-    app.json.ensure_ascii = False
+    if isinstance(app.json, DefaultJSONProvider):
+        app.json.ensure_ascii = False
     init_engine(app)
     _init_redis(app)
     init_storage(app)
     app.register_blueprint(api_bp)
     app.teardown_appcontext(close_session)
+    app.url_map.converters["frontend"] = _FrontendPathConverter
+
+    @app.route("/", defaults={"path": ""})
+    @app.route("/<frontend:path>")
+    def serve_frontend(path: str):
+        static_dir = app.config["FRONTEND_STATIC_DIR"]
+        if path:
+            try:
+                return send_from_directory(static_dir, path)
+            except NotFound:
+                if "." in path.rsplit("/", 1)[-1]:
+                    abort(404)
+        index_path = os.path.join(static_dir, "index.html")
+        if os.path.isfile(index_path):
+            return send_from_directory(static_dir, "index.html")
+        return fail(404, "前端资源不存在，请先运行 make build")
 
     @app.errorhandler(BusinessError)
     def handle_business_error(error: BusinessError):

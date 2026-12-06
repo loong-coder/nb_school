@@ -1,9 +1,9 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, computed, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink, RouterOutlet } from '@angular/router';
+import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { NzAvatarModule } from 'ng-zorro-antd/avatar';
-import { NzButtonModule } from 'ng-zorro-antd/button';
 import { NzDropdownModule } from 'ng-zorro-antd/dropdown';
+import { NzIconModule } from 'ng-zorro-antd/icon';
 import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzLayoutModule } from 'ng-zorro-antd/layout';
 import { NzMenuModule } from 'ng-zorro-antd/menu';
@@ -16,10 +16,11 @@ import { getToken } from '../../core/session';
   imports: [
     FormsModule,
     RouterLink,
+    RouterLinkActive,
     RouterOutlet,
     NzAvatarModule,
-    NzButtonModule,
     NzDropdownModule,
+    NzIconModule,
     NzInputModule,
     NzLayoutModule,
     NzMenuModule,
@@ -31,11 +32,16 @@ export class StudentLayout implements OnInit {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
 
+  readonly canManage = computed(() => {
+    const role = this.auth.user()?.role;
+    return role === 1 || role === 2;
+  });
+
   keyword = '';
 
   ngOnInit(): void {
-    if (getToken() && !this.auth.user()) {
-      this.auth.refreshUser().subscribe();
+    if (getToken()) {
+      this.auth.refreshUser().subscribe({ error: () => undefined });
     }
   }
 

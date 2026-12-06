@@ -19,26 +19,16 @@
       }
     </div>
 
-    <div class="search-row">
-      <input
-        nz-input
-        placeholder="请输入课程名称"
-        [(ngModel)]="queryForm.title"
-        (keyup.enter)="search()"
-      />
-      <button nz-button nzType="primary" (click)="search()">搜索</button>
-    </div>
+    @if (auth.isLoggedIn()) {
+      <div class="my-collect">
+        <nz-switch
+          [ngModel]="queryForm.queryCollect"
+          (ngModelChange)="onMyCollectChange($event)"
+        />
+        <span>我的收藏</span>
+      </div>
+    }
   </div>
-
-  @if (auth.isLoggedIn()) {
-    <div class="my-collect">
-      <nz-switch
-        [ngModel]="queryForm.queryCollect"
-        (ngModelChange)="onMyCollectChange($event)"
-      />
-      <span>我的收藏</span>
-    </div>
-  }
 
   @if (courses().length) {
     <div class="course-grid">

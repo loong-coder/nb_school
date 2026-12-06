@@ -5,14 +5,13 @@ import { AdminLayout } from '../layout/admin-layout/admin-layout';
 import { AdminHomeRedirect } from '../pages/admin/admin-home-redirect';
 import { AdminCoursesPage } from '../pages/admin/courses/courses';
 import { AdminDashboardPage } from '../pages/admin/dashboard/dashboard';
-import { AdminLoginPage } from '../pages/admin/login/login';
 import { AdminSubjectsPage } from '../pages/admin/subjects/subjects';
 import { AdminUserCenterPage } from '../pages/admin/user-center/user-center';
 import { AdminUsersPage } from '../pages/admin/users/users';
 import { AdminVideosPage } from '../pages/admin/videos/videos';
 
 export const adminRoutes: Routes = [
-  { path: 'login', component: AdminLoginPage },
+  { path: 'login', redirectTo: '/login', pathMatch: 'full' },
   {
     path: '',
     component: AdminLayout,

@@ -1,4 +1,4 @@
-import { Component, OnInit, computed, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { NzAutocompleteModule } from 'ng-zorro-antd/auto-complete';
@@ -44,6 +44,7 @@ export class AdminCoursesPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly message = inject(NzMessageService);
   private readonly fileService = inject(FileService);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   readonly courses = signal<Course[]>([]);
   readonly total = signal(0);
@@ -120,7 +121,7 @@ export class AdminCoursesPage implements OnInit {
 
   loadOptions(): void {
     this.api.get<SubjectCascader[]>('/subject/cascader').subscribe({
-      next: (options) => this.cascaderOptions.set(options ?? []),
+      next: (options) => this.cascaderOptions.set(this.toCascaderOptions(options ?? [])),
       error: () => this.cascaderOptions.set([]),
     });
     this.api.get<TeacherOption[]>('/user/listAllTeachers').subscribe({
@@ -186,7 +187,21 @@ export class AdminCoursesPage implements OnInit {
     if (value && value.length >= 2) {
       this.form.subjectParentId = value[0];
       this.form.subjectId = value[1];
+    } else {
+      this.form.subjectParentId = null;
+      this.form.subjectId = null;
     }
+  }
+
+  private toCascaderOptions(options: SubjectCascader[]): SubjectCascader[] {
+    return options.map((option) => {
+      const children = option.children ?? [];
+      return {
+        ...option,
+        children: children.length ? this.toCascaderOptions(children) : [],
+        isLeaf: children.length === 0,
+      };
+    });
   }
 
   onTeacherSelected(option: { nzValue: number | string }): void {
@@ -202,12 +217,16 @@ export class AdminCoursesPage implements OnInit {
     if (this.isTeacher()) {
       this.form.teacherId = this.auth.user()?.id ?? this.form.teacherId;
     }
-    if (
-      !this.form.title.trim() ||
-      !this.form.teacherId ||
-      !this.form.subjectParentId ||
-      !this.form.subjectId
-    ) {
+    if (!this.form.title.trim()) {
+      this.message.warning('请输入课程名称');
+      return;
+    }
+    if (!this.form.teacherId) {
+      this.message.warning('请选择授课讲师');
+      return;
+    }
+    if (!this.form.subjectParentId || !this.form.subjectId) {
+      this.message.warning('请选择课程分类');
       return;
     }
 
@@ -234,16 +253,17 @@ export class AdminCoursesPage implements OnInit {
     });
   }
 
-  uploadCover(item: NzUploadXHRArgs): Subscription {
+  uploadCover = (item: NzUploadXHRArgs): Subscription => {
     const file = item.file.originFileObj ?? (item.postFile as File);
     return this.fileService.upload(file).subscribe({
       next: (url) => {
         this.form.cover = url;
+        this.cdr.markForCheck();
         item.onSuccess?.(url, item.file, null);
       },
       error: (error) => {
         item.onError?.(error, item.file);
       },
     });
-  }
+  };
 }

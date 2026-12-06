@@ -1,9 +1,8 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { NzButtonModule } from 'ng-zorro-antd/button';
+import { ActivatedRoute, Params, Router } from '@angular/router';
 import { NzEmptyModule } from 'ng-zorro-antd/empty';
-import { NzInputModule } from 'ng-zorro-antd/input';
 import { NzPaginationModule } from 'ng-zorro-antd/pagination';
 import { NzSwitchModule } from 'ng-zorro-antd/switch';
 
@@ -16,9 +15,7 @@ import { CourseCardComponent } from '../../../shared/course-card/course-card';
   selector: 'app-student-courses',
   imports: [
     FormsModule,
-    NzButtonModule,
     NzEmptyModule,
-    NzInputModule,
     NzPaginationModule,
     NzSwitchModule,
     CourseCardComponent,
@@ -31,6 +28,7 @@ export class StudentCoursesPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly destroyRef = inject(DestroyRef);
 
   readonly subjects = signal<Subject[]>([]);
   readonly courses = signal<Course[]>([]);
@@ -48,11 +46,17 @@ export class StudentCoursesPage implements OnInit {
   };
 
   ngOnInit(): void {
-    const params = this.route.snapshot.queryParams;
+    this.loadSubjects();
+    this.route.queryParams
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => this.applyQueryParams(params));
+  }
+
+  private applyQueryParams(params: Params): void {
     this.queryForm.title = params['title'] || '';
     const collect = params['collect'] === '1' || params['collect'] === true;
     this.queryForm.queryCollect = collect && this.auth.isLoggedIn();
-    this.loadSubjects();
+    this.pageNum.set(1);
     this.query();
   }
 
@@ -80,11 +84,6 @@ export class StudentCoursesPage implements OnInit {
 
   selectSubject(subjectParentId: number | null): void {
     this.queryForm.subjectParentId = subjectParentId;
-    this.pageNum.set(1);
-    this.query();
-  }
-
-  search(): void {
     this.pageNum.set(1);
     this.query();
   }

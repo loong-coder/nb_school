@@ -36,13 +36,18 @@
       <span class="brand">智慧教育在线学习平台 · 管理后台</span>
       <div class="header-right">
         <a class="site-link" routerLink="/" target="_blank">网站</a>
-        <nz-avatar
-          [nzSrc]="auth.user()?.avatar || undefined"
-          [nzText]="auth.user()?.name?.charAt(0) || ''"
-        />
-        <span class="username">{{ auth.user()?.name }}</span>
-        <button nz-button nzType="text" nz-dropdown [nzDropdownMenu]="adminMenu">
-          账户 ▾
+        <button
+          type="button"
+          class="user-trigger"
+          nz-dropdown
+          [nzDropdownMenu]="adminMenu"
+          nzTrigger="click"
+        >
+          <nz-avatar
+            [nzSrc]="auth.user()?.avatar || undefined"
+            [nzText]="auth.user()?.name?.charAt(0) || ''"
+          />
+          <span class="username">{{ auth.user()?.name }}</span>
         </button>
         <nz-dropdown-menu #adminMenu="nzDropdownMenu">
           <ul nz-menu>

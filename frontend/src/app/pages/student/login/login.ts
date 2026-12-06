@@ -74,7 +74,7 @@ export class StudentLoginPage {
     }
 
     this.submitting = true;
-    this.auth.login(this.loginForm.getRawValue(), 'student').subscribe({
+    this.auth.login(this.loginForm.getRawValue()).subscribe({
       next: () => {
         this.submitting = false;
         this.router.navigate(['/']);

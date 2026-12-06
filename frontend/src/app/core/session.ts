@@ -32,12 +32,12 @@ export function saveUser(user: User): void {
   localStorage.setItem(USER_KEY, JSON.stringify(user));
 }
 
-export function saveSession(token: string, userType: UserType, user?: User): void {
+export function saveToken(token: string): void {
   localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function saveUserType(userType: UserType): void {
   localStorage.setItem(USER_TYPE_KEY, userType);
-  if (user) {
-    saveUser(user);
-  }
 }
 
 export function clearSession(): void {
