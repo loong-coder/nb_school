@@ -76,3 +76,36 @@ def init_file_upload():
             "totalChunks": total_chunks,
         }
     )
+
+
+@api_bp.post("/file/upload/chunk")
+@roles_required(1, 2)
+def upload_file_chunk():
+    upload_id = request.form.get("uploadId")
+    if not isinstance(upload_id, str) or not upload_id:
+        raise BusinessError(400, "上传会话不存在或已过期")
+    session = _load_session(upload_id)
+    if session["userId"] != current_user().id:
+        raise BusinessError(403, "无权限")
+    try:
+        part_number = int(request.form.get("partNumber", ""))
+    except ValueError:
+        raise BusinessError(400, "分片序号不合法")
+    total = session["totalChunks"]
+    if part_number < 1 or part_number > total:
+        raise BusinessError(400, "分片序号不合法")
+    file = request.files.get("file")
+    if file is None:
+        raise BusinessError(400, "分片大小不正确")
+    data = file.read()
+    expected = (
+        session["chunkSize"]
+        if part_number < total
+        else session["size"] - session["chunkSize"] * (total - 1)
+    )
+    if len(data) != expected:
+        raise BusinessError(400, "分片大小不正确")
+    etag = get_storage().upload_part(
+        session["key"], upload_id, part_number, data
+    )
+    return ok({"partNumber": part_number, "etag": etag})

@@ -119,3 +119,60 @@ def test_multipart_init_sanitizes_filename(client, teacher_headers):
     assert resp.status_code == 200
     assert ".." not in resp.get_json()["data"]["key"]
     assert resp.get_json()["data"]["key"].endswith("evil.mp4")
+
+
+def _chunk(client, headers, upload_id, part_number, data):
+    return client.post(
+        "/api/file/upload/chunk",
+        data={
+            "uploadId": upload_id,
+            "partNumber": str(part_number),
+            "file": (io.BytesIO(data), "chunk"),
+        },
+        content_type="multipart/form-data",
+        headers=headers,
+    )
+
+
+def test_multipart_chunk_requires_login(client):
+    assert _chunk(client, {}, "u", 1, b"x").status_code == 401
+
+
+def test_student_cannot_upload_chunk(client, student_headers):
+    assert _chunk(client, student_headers, "u", 1, b"x").status_code == 403
+
+
+def test_multipart_chunk_rejects_unknown_session(client, teacher_headers):
+    resp = _chunk(client, teacher_headers, "nope", 1, b"x")
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == "上传会话不存在或已过期"
+
+
+def test_multipart_chunk_rejects_bad_part_number(client, teacher_headers):
+    init = _init(client, teacher_headers).get_json()["data"]
+    for number in (0, 3):
+        resp = _chunk(client, teacher_headers, init["uploadId"], number, b"x")
+        assert resp.status_code == 400
+        assert resp.get_json()["message"] == "分片序号不合法"
+
+
+def test_multipart_chunk_rejects_wrong_size(client, teacher_headers):
+    init = _init(client, teacher_headers).get_json()["data"]
+    resp = _chunk(client, teacher_headers, init["uploadId"], 1, b"abc")
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == "分片大小不正确"
+
+
+def test_multipart_chunk_returns_etag(client, teacher_headers):
+    init = _init(client, teacher_headers).get_json()["data"]
+    resp = _chunk(client, teacher_headers, init["uploadId"], 1, b"a" * CHUNK)
+    data = resp.get_json()["data"]
+    assert resp.status_code == 200
+    assert data["partNumber"] == 1
+    assert data["etag"]
+
+
+def test_other_user_cannot_upload_chunk(client, admin_headers, teacher_headers):
+    init = _init(client, admin_headers).get_json()["data"]
+    resp = _chunk(client, teacher_headers, init["uploadId"], 1, b"x")
+    assert resp.status_code == 403
