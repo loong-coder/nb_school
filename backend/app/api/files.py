@@ -109,3 +109,25 @@ def upload_file_chunk():
         session["key"], upload_id, part_number, data
     )
     return ok({"partNumber": part_number, "etag": etag})
+
+
+@api_bp.post("/file/upload/merge")
+@roles_required(1, 2)
+def merge_file_upload():
+    data = request_data()
+    upload_id = data.get("uploadId")
+    if not isinstance(upload_id, str) or not upload_id:
+        raise BusinessError(400, "上传会话不存在或已过期")
+    session = _load_session(upload_id)
+    if session["userId"] != current_user().id:
+        raise BusinessError(403, "无权限")
+    parts = get_storage().list_parts(session["key"], upload_id)
+    expected = set(range(1, session["totalChunks"] + 1))
+    if len(parts) != session["totalChunks"] or {
+        part.part_number for part in parts
+    } != expected:
+        raise BusinessError(400, "分片不完整")
+    parts.sort(key=lambda part: part.part_number)
+    url = get_storage().complete_multipart(session["key"], upload_id, parts)
+    current_app.extensions["redis"].delete(_session_key(upload_id))
+    return ok(url)

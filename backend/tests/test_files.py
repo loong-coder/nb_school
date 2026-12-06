@@ -176,3 +176,95 @@ def test_other_user_cannot_upload_chunk(client, admin_headers, teacher_headers):
     init = _init(client, admin_headers).get_json()["data"]
     resp = _chunk(client, teacher_headers, init["uploadId"], 1, b"x")
     assert resp.status_code == 403
+
+
+def _merge(client, headers, upload_id):
+    return client.post(
+        "/api/file/upload/merge",
+        json={"data": {"uploadId": upload_id}},
+        headers=headers,
+    )
+
+
+def test_multipart_merge_rejects_unknown_session(client, teacher_headers):
+    resp = _merge(client, teacher_headers, "nope")
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == "上传会话不存在或已过期"
+
+
+def test_multipart_merge_requires_all_parts(client, teacher_headers, redis_client):
+    init = _init(client, teacher_headers).get_json()["data"]
+    upload_id = init["uploadId"]
+    assert _chunk(client, teacher_headers, upload_id, 1, b"a" * CHUNK).status_code == 200
+    resp = _merge(client, teacher_headers, upload_id)
+    assert resp.status_code == 400
+    assert resp.get_json()["message"] == "分片不完整"
+    assert redis_client.get(f"file:upload:{upload_id}") is not None
+
+
+def test_multipart_upload_roundtrip(
+    client, teacher_headers, fake_storage, redis_client
+):
+    content = b"a" * CHUNK + b"b"
+    init = _init(client, teacher_headers, "lesson.mp4", len(content)).get_json()["data"]
+    upload_id = init["uploadId"]
+    assert (
+        _chunk(client, teacher_headers, upload_id, 1, content[:CHUNK]).status_code
+        == 200
+    )
+    assert (
+        _chunk(client, teacher_headers, upload_id, 2, content[CHUNK:]).status_code
+        == 200
+    )
+    resp = _merge(client, teacher_headers, upload_id)
+    body = resp.get_json()
+    assert resp.status_code == 200
+    assert body["data"].startswith("http://minio.test/nb-school/")
+    assert body["data"].endswith("lesson.mp4")
+    assert fake_storage.stored_bytes[init["key"]] == content
+    assert redis_client.get(f"file:upload:{upload_id}") is None
+
+
+def test_multipart_merge_accepts_out_of_order_parts(
+    client, teacher_headers, fake_storage
+):
+    content = b"a" * CHUNK + b"b"
+    init = _init(client, teacher_headers, "lesson.mp4", len(content)).get_json()["data"]
+    upload_id = init["uploadId"]
+    assert (
+        _chunk(client, teacher_headers, upload_id, 2, content[CHUNK:]).status_code
+        == 200
+    )
+    assert (
+        _chunk(client, teacher_headers, upload_id, 1, content[:CHUNK]).status_code
+        == 200
+    )
+    assert _merge(client, teacher_headers, upload_id).status_code == 200
+    assert fake_storage.stored_bytes[init["key"]] == content
+
+
+def test_multipart_chunk_retry_overwrites_part(
+    client, teacher_headers, fake_storage
+):
+    content = b"a" * CHUNK + b"b"
+    init = _init(client, teacher_headers, "lesson.mp4", len(content)).get_json()["data"]
+    upload_id = init["uploadId"]
+    assert (
+        _chunk(client, teacher_headers, upload_id, 1, b"z" * CHUNK).status_code
+        == 200
+    )
+    assert (
+        _chunk(client, teacher_headers, upload_id, 1, content[:CHUNK]).status_code
+        == 200
+    )
+    assert (
+        _chunk(client, teacher_headers, upload_id, 2, content[CHUNK:]).status_code
+        == 200
+    )
+    assert _merge(client, teacher_headers, upload_id).status_code == 200
+    assert fake_storage.stored_bytes[init["key"]] == content
+
+
+def test_other_user_cannot_merge(client, admin_headers, teacher_headers):
+    init = _init(client, admin_headers).get_json()["data"]
+    assert _merge(client, teacher_headers, init["uploadId"]).status_code == 403
