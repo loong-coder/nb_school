@@ -82,7 +82,8 @@ PORT=5001 ../.venv/bin/python run.py       # 5000 被占用时
 - 时间：毫秒时间戳
 - 鉴权：`Authorization: <JWT>`（7 天）；Redis 保存 `TOKEN_{email}`，登出立即失效
 - 验证码：5 位、5 分钟一次性、忽略大小写；响应不含明文 code
-- 上传：`POST /api/file`（multipart 字段 `file`，管理员/教师），返回 MinIO URL；上限 1GB
+- 上传（≤5MiB）：`POST /api/file`（multipart 字段 `file`，管理员/教师），返回 MinIO URL；上限 1GB
+- 分片上传（>5MiB，前端自动启用）：`POST /api/file/upload/init` → `POST /api/file/upload/chunk`（multipart：`uploadId`/`partNumber`/`file`）→ `POST /api/file/upload/merge`；分片大小由后端返回（默认 5MiB），会话 Redis TTL 24h
 - 文件路径：`{yyyy}/{MM}/{dd}/{32位uuid}{文件名}`；桶 `nb-school` 匿名只读
 
 角色：管理员 role=1、教师 role=2、学生 role=3。教师只能维护本人课程/章节；看板统计与用户管理仅管理员。
@@ -127,7 +128,7 @@ cd frontend && npx ng test --watch=false
 cd frontend && npx ng build
 ```
 
-后端测试（106 项）覆盖 37 个接口、教师隔离、可选登录、验证码一次性、点赞/收藏唯一性、上传边界与端到端业务链；前端测试（80 项）覆盖核心服务/拦截器/守卫、共享组件与全部学生端/管理端页面。`ng build` 成功；管理端图表（ECharts）在 `/admin` 懒加载块中。
+后端测试（129 项）覆盖 40 个接口、教师隔离、可选登录、验证码一次性、点赞/收藏唯一性、上传边界与端到端业务链；前端测试（83 项）覆盖核心服务/拦截器/守卫、共享组件与全部学生端/管理端页面。`ng build` 成功；管理端图表（ECharts）在 `/admin` 懒加载块中。
 
 ## 与设计文档的已知偏差
 
