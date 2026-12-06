@@ -36,7 +36,8 @@ def upload_file():
     file = request.files.get("file")
     if file is None or not file.filename:
         raise BusinessError(400, "Failed to store empty file.")
-    return ok(get_storage().store(file))
+    storage = get_storage()
+    return ok(storage.public_url(storage.store(file)))
 
 
 @api_bp.post("/file/upload/init")
@@ -128,6 +129,7 @@ def merge_file_upload():
     } != expected:
         raise BusinessError(400, "分片不完整")
     parts.sort(key=lambda part: part.part_number)
-    url = get_storage().complete_multipart(session["key"], upload_id, parts)
+    storage = get_storage()
+    key = storage.complete_multipart(session["key"], upload_id, parts)
     current_app.extensions["redis"].delete(_session_key(upload_id))
-    return ok(url)
+    return ok(storage.public_url(key))

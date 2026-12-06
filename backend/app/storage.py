@@ -5,6 +5,7 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from datetime import datetime
 from io import BytesIO
+from urllib.parse import urlparse
 
 from flask import current_app
 from minio import Minio
@@ -58,10 +59,39 @@ def build_object_key(filename: str | None) -> str:
     return f"{date_path}/{uuid.uuid4().hex}{safe_name}"
 
 
+def _extract_object_key(value: str, bucket: str) -> str | None:
+    path = urlparse(value).path
+    marker = f"/{bucket}/"
+    index = path.find(marker)
+    if index < 0:
+        return None
+    return path[index + len(marker):] or None
+
+
 class Storage(ABC):
+    bucket: str
+
     @abstractmethod
     def ensure_bucket(self) -> None:
         raise NotImplementedError
+
+    @abstractmethod
+    def public_url(self, key: str) -> str:
+        raise NotImplementedError
+
+    def object_key(self, value: str | None) -> str | None:
+        if not value or not value.startswith(("http://", "https://")):
+            return value
+        key = _extract_object_key(value, self.bucket)
+        return key if key is not None else value
+
+    def asset_url(self, value: str | None) -> str | None:
+        if not value:
+            return value
+        if not value.startswith(("http://", "https://")):
+            return self.public_url(value)
+        key = _extract_object_key(value, self.bucket)
+        return self.public_url(key) if key is not None else value
 
     @abstractmethod
     def store(self, file_storage) -> str:
@@ -104,7 +134,7 @@ class MinioStorage(Storage):
     ):
         self.client = Minio(endpoint, access_key=access_key, secret_key=secret_key, secure=secure)
         self.bucket = bucket
-        self.public_url = public_url.rstrip("/")
+        self.public_url_base = public_url.rstrip("/")
 
     def ensure_bucket(self) -> None:
         if not self.client.bucket_exists(self.bucket):
@@ -122,8 +152,8 @@ class MinioStorage(Storage):
         }
         self.client.set_bucket_policy(self.bucket, json.dumps(policy))
 
-    def _url(self, key: str) -> str:
-        return f"{self.public_url}/{self.bucket}/{key}"
+    def public_url(self, key: str) -> str:
+        return f"{self.public_url_base}/{self.bucket}/{key}"
 
     def store(self, file_storage) -> str:
         validate_upload(file_storage)
@@ -141,7 +171,7 @@ class MinioStorage(Storage):
             length=size,
             content_type=file_storage.mimetype or "application/octet-stream",
         )
-        return self._url(key)
+        return key
 
     def store_bytes(self, data: bytes, key: str, content_type: str) -> str:
         self.client.put_object(
@@ -151,7 +181,7 @@ class MinioStorage(Storage):
             length=len(data),
             content_type=content_type,
         )
-        return self._url(key)
+        return key
 
     def create_multipart(self, key: str, content_type: str) -> str:
         return self.client._create_multipart_upload(
@@ -183,7 +213,7 @@ class MinioStorage(Storage):
             upload_id,
             [MinioPart(part.part_number, part.etag) for part in parts],
         )
-        return self._url(key)
+        return key
 
 
 def init_storage(app) -> None:

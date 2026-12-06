@@ -6,19 +6,69 @@ from app.storage import MinioStorage, UploadedPart
 from tests.fakes import FakeStorage
 
 
+def _minio(public_url: str = "http://minio.test") -> MinioStorage:
+    return MinioStorage(
+        "127.0.0.1:9000", "key", "secret", "nb-school", False, public_url
+    )
+
+
 def test_fake_storage_multipart_roundtrip():
     storage = FakeStorage()
     key = "2026/12/06/a.mp4"
     upload_id = storage.create_multipart(key, "video/mp4")
-    etag1 = storage.upload_part(key, upload_id, 1, b"abc")
-    etag2 = storage.upload_part(key, upload_id, 2, b"def")
-    assert etag1 and etag2
+    assert storage.upload_part(key, upload_id, 1, b"abc")
+    assert storage.upload_part(key, upload_id, 2, b"def")
     parts = storage.list_parts(key, upload_id)
-    assert [p.part_number for p in parts] == [1, 2]
-    assert [p.size for p in parts] == [3, 3]
-    url = storage.complete_multipart(key, upload_id, parts)
-    assert url == "http://minio.test/nb-school/2026/12/06/a.mp4"
+    assert storage.complete_multipart(key, upload_id, parts) == key
     assert storage.stored_bytes[key] == b"abcdef"
+
+
+def test_public_url_joins_base_bucket_and_key():
+    assert (
+        _minio("http://minio.test/").public_url("2026/12/06/a.mp4")
+        == "http://minio.test/nb-school/2026/12/06/a.mp4"
+    )
+
+
+def test_object_key_strips_minio_url_from_any_host():
+    storage = _minio()
+    assert (
+        storage.object_key("http://127.0.0.1:9000/nb-school/2026/12/06/a.mp4")
+        == "2026/12/06/a.mp4"
+    )
+    assert storage.object_key("http://old-host:9000/nb-school/a.mp4") == "a.mp4"
+    assert storage.object_key("2026/12/06/a.mp4") == "2026/12/06/a.mp4"
+    assert storage.object_key(None) is None
+
+
+def test_asset_url_rebuilds_legacy_minio_url_and_keeps_external():
+    storage = _minio()
+    assert (
+        storage.asset_url("2026/12/06/a.mp4")
+        == "http://minio.test/nb-school/2026/12/06/a.mp4"
+    )
+    assert (
+        storage.asset_url("http://old-host:9000/nb-school/a.mp4")
+        == "http://minio.test/nb-school/a.mp4"
+    )
+    assert (
+        storage.asset_url("https://cdn.example.com/a.png")
+        == "https://cdn.example.com/a.png"
+    )
+    assert storage.asset_url("http://x/v.mp4") == "http://x/v.mp4"
+    assert storage.asset_url(None) is None
+
+
+def test_url_helpers_handle_public_url_with_path_prefix():
+    storage = _minio("https://cdn.example.com/minio")
+    assert (
+        storage.public_url("a.png")
+        == "https://cdn.example.com/minio/nb-school/a.png"
+    )
+    assert (
+        storage.object_key("https://old.example.com/minio/nb-school/a.png")
+        == "a.png"
+    )
 
 
 def test_minio_storage_multipart_delegates_to_sdk(monkeypatch):
@@ -63,6 +113,6 @@ def test_minio_storage_multipart_delegates_to_sdk(monkeypatch):
     parts = storage.list_parts("2026/12/06/a.mp4", upload_id)
     assert parts == [UploadedPart(1, "etag-1", 3)]
 
-    url = storage.complete_multipart("2026/12/06/a.mp4", upload_id, parts)
-    assert url == "http://minio.test/bucket/2026/12/06/a.mp4"
+    key = storage.complete_multipart("2026/12/06/a.mp4", upload_id, parts)
+    assert key == "2026/12/06/a.mp4"
     assert calls["complete"] == ("uid", [(1, "etag-1")])

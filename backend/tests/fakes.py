@@ -9,7 +9,9 @@ from app.storage import (
 
 
 class FakeStorage(Storage):
-    def __init__(self, base_url: str = "http://minio.test/nb-school"):
+    bucket = "nb-school"
+
+    def __init__(self, base_url: str = "http://minio.test"):
         self.base_url = base_url.rstrip("/")
         self.ensured = False
         self.last_key: str | None = None
@@ -22,18 +24,21 @@ class FakeStorage(Storage):
     def ensure_bucket(self) -> None:
         self.ensured = True
 
+    def public_url(self, key: str) -> str:
+        return f"{self.base_url}/{self.bucket}/{key}"
+
     def store(self, file_storage) -> str:
         validate_upload(file_storage)
         key = build_object_key(file_storage.filename)
         self.last_key = key
         self.keys.append(key)
-        return f"{self.base_url}/{key}"
+        return key
 
     def store_bytes(self, data: bytes, key: str, content_type: str) -> str:
         self.bytes_calls.append((key, content_type))
         self.last_key = key
         self.keys.append(key)
-        return f"{self.base_url}/{key}"
+        return key
 
     def create_multipart(self, key: str, content_type: str) -> str:
         self._upload_seq += 1
@@ -70,4 +75,4 @@ class FakeStorage(Storage):
         self.last_key = key
         self.keys.append(key)
         self.stored_bytes[key] = data
-        return f"{self.base_url}/{key}"
+        return key

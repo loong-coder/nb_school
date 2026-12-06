@@ -48,7 +48,7 @@ def test_seeded_courses_use_placeholder_cover(session, fake_storage):
     seed_all(session, fake_storage)
     covers = session.scalars(select(Course.cover)).all()
     assert len(covers) == 23
-    assert all(cover and cover.startswith("http://minio.test/nb-school/static/course-cover-placeholder.png") for cover in covers)
+    assert all(cover == "static/course-cover-placeholder.png" for cover in covers)
     assert ("static/course-cover-placeholder.png", "image/png") in fake_storage.bytes_calls
 
 
