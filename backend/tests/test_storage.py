@@ -71,6 +71,15 @@ def test_url_helpers_handle_public_url_with_path_prefix():
     )
 
 
+def test_bucket_path_segment_marks_url_as_minio():
+    storage = MinioStorage(
+        "127.0.0.1:9000", "key", "secret", "static", False, "http://minio.test"
+    )
+    external = "https://cdn.example.com/static/covers/a.png"
+    assert storage.object_key(external) == "covers/a.png"
+    assert storage.asset_url(external) == "http://minio.test/static/covers/a.png"
+
+
 def test_minio_storage_multipart_delegates_to_sdk(monkeypatch):
     storage = MinioStorage(
         "127.0.0.1:9000", "key", "secret", "bucket", False, "http://minio.test"
