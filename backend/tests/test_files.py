@@ -268,3 +268,31 @@ def test_multipart_chunk_retry_overwrites_part(
 def test_other_user_cannot_merge(client, admin_headers, teacher_headers):
     init = _init(client, admin_headers).get_json()["data"]
     assert _merge(client, teacher_headers, init["uploadId"]).status_code == 403
+
+
+def test_multipart_chunk_read_is_bounded(
+    client, teacher_headers, monkeypatch
+):
+    from werkzeug.datastructures import FileStorage
+
+    init = _init(client, teacher_headers).get_json()["data"]
+    calls = []
+    original_getattr = FileStorage.__getattr__
+
+    def tracked_getattr(self, name):
+        attr = original_getattr(self, name)
+        if name == "read":
+
+            def tracked_read(*args, **kwargs):
+                calls.append((args, kwargs))
+                return attr(*args, **kwargs)
+
+            return tracked_read
+        return attr
+
+    monkeypatch.setattr(FileStorage, "__getattr__", tracked_getattr)
+    resp = _chunk(
+        client, teacher_headers, init["uploadId"], 1, b"x" * (CHUNK + 1)
+    )
+    assert resp.status_code == 400
+    assert calls and calls[-1] == ((CHUNK + 1,), {})

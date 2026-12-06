@@ -97,12 +97,12 @@ def upload_file_chunk():
     file = request.files.get("file")
     if file is None:
         raise BusinessError(400, "分片大小不正确")
-    data = file.read()
     expected = (
         session["chunkSize"]
         if part_number < total
         else session["size"] - session["chunkSize"] * (total - 1)
     )
+    data = file.read(expected + 1)
     if len(data) != expected:
         raise BusinessError(400, "分片大小不正确")
     etag = get_storage().upload_part(
