@@ -2,7 +2,7 @@ import io
 
 from sqlalchemy import select
 
-from app.models import Course, Subject, SysMenu, User, utcnow
+from app.models import Course, Subject, SysMenu, User, Video, utcnow
 
 
 def _ok(resp):
@@ -100,6 +100,7 @@ def test_full_platform_flow(
     )
     session.expire_all()
     course = session.scalar(select(Course).where(Course.title == "E2E课程"))
+    assert course.cover and not course.cover.startswith("http://")
 
     video_url = _ok(
         client.post(
@@ -163,9 +164,14 @@ def test_full_platform_flow(
     detail = _ok(client.get(f"/api/course/queryCourseById/{course.id}"))
     assert detail["title"] == "E2E课程"
     assert detail["subjectName"] == "E2E-Java"
+    assert detail["cover"] == cover_url
 
     chapters = _ok(client.get(f"/api/video/listVideoByCourseId/{course.id}"))
     assert [item["title"] for item in chapters] == ["E2E章节"]
+    session.expire_all()
+    video = session.scalar(select(Video).where(Video.title == "E2E章节"))
+    assert video.video_source and not video.video_source.startswith("http://")
+    assert chapters[0]["videoSource"] == video_url
 
     _ok(
         client.post(
