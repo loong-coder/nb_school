@@ -10,7 +10,16 @@
   <div class="video-layout">
     <section class="player-panel">
       <h3>{{ selected()?.title || '课程视频' }}</h3>
-      <video #player class="player" controls [src]="selected()?.videoSource || ''"></video>
+      <video
+        #player
+        class="player"
+        controls
+        [src]="selected()?.videoSource || ''"
+        (loadedmetadata)="onMetadataLoaded()"
+        (timeupdate)="onTimeUpdate()"
+        (pause)="onPause()"
+        (ended)="onEnded()"
+      ></video>
       <div class="actions">
         <button nz-button nzType="text" class="like-btn" (click)="toggleLike()">
           <nz-icon nzType="like" [class.liked]="thumbUp()" />
@@ -26,6 +35,10 @@
     <aside class="chapter-panel">
       <h3>课程目录（共 {{ videos().length }} 集）</h3>
       @if (videos().length) {
+        <div class="course-progress">
+          <span>已学完 {{ courseProgress().finishedCount }}/{{ courseProgress().total }} 集 · {{ courseProgress().percent }}%</span>
+          <nz-progress [nzPercent]="courseProgress().percent" nzSize="small" />
+        </div>
         <ul class="chapter-list">
           @for (video of videos(); track video.id) {
             <li
@@ -33,7 +46,18 @@
               [class.active]="selected()?.id === video.id"
               (click)="selectVideo(video)"
             >
-              {{ video.title }}
+              <span class="chapter-title">{{ video.title }}</span>
+              @if (progressLabel(video); as label) {
+                <span
+                  class="chapter-state"
+                  [class.finished]="progressMap()[video.id]?.finished"
+                >
+                  @if (progressMap()[video.id]?.finished) {
+                    <nz-icon nzType="check-circle" />
+                  }
+                  {{ label }}
+                </span>
+              }
             </li>
           }
         </ul>

@@ -149,3 +149,31 @@ export interface CourseViewCount {
   titles: string[];
   counts: number[];
 }
+
+export interface LearnRecord {
+  videoId: number;
+  progress: number;
+  finished: boolean;
+  lastLearnDate?: number | null;
+}
+
+export interface CourseProgress {
+  courseId: number;
+  finishedCount: number;
+  total: number;
+  percent: number;
+  records: LearnRecord[];
+}
+
+export interface MyLearningCourse {
+  courseId: number;
+  title: string;
+  cover: string | null;
+  teacherName: string;
+  finishedCount: number;
+  total: number;
+  percent: number;
+  lastVideoId: number;
+  lastVideoTitle: string;
+  lastLearnDate: number | null;
+}

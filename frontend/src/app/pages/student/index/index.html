@@ -1,4 +1,15 @@
 <div class="home-page">
+  @if (continuing().length) {
+    <section class="course-section continuing-section">
+      <h3>继续学习</h3>
+      <div class="learning-grid">
+        @for (item of continuing(); track item.courseId) {
+          <app-learning-card [course]="item" />
+        }
+      </div>
+    </section>
+  }
+
   @if (hasCourses()) {
     <section class="course-section">
       <h3>好课推荐</h3>

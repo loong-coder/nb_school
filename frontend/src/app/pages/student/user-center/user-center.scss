@@ -7,3 +7,27 @@ h2 {
   text-align: center;
   color: #262626;
 }
+
+.learning-section {
+  margin-bottom: 24px;
+}
+
+.learning-section h3 {
+  margin: 0 0 12px;
+  padding-left: 10px;
+  border-left: 4px solid var(--brand);
+  color: #262626;
+}
+
+.learning-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.learning-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}

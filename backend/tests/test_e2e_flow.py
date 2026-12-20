@@ -173,6 +173,43 @@ def test_full_platform_flow(
     assert video.video_source and not video.video_source.startswith("http://")
     assert chapters[0]["videoSource"] == video_url
 
+    progress = _ok(
+        client.get(f"/api/learn/courseProgress/{course.id}", headers=student_headers)
+    )
+    assert progress == {
+        "courseId": course.id,
+        "finishedCount": 0,
+        "total": 1,
+        "percent": 0,
+        "records": [],
+    }
+    reported = _ok(
+        client.post(
+            "/api/learn/report",
+            json={"data": {"videoId": video.id, "progress": 12, "finished": False}},
+            headers=student_headers,
+        )
+    )
+    assert reported == {"videoId": video.id, "progress": 12, "finished": True}
+
+    progress = _ok(
+        client.get(f"/api/learn/courseProgress/{course.id}", headers=student_headers)
+    )
+    assert progress["finishedCount"] == 1
+    assert progress["percent"] == 100
+    assert progress["records"][0]["videoId"] == video.id
+
+    learning = _ok(client.get("/api/learn/myCourses", headers=student_headers))
+    assert len(learning) == 1
+    assert learning[0]["courseId"] == course.id
+    assert learning[0]["cover"] == cover_url
+    assert learning[0]["teacherName"] == users["teacher"].name
+    assert learning[0]["finishedCount"] == 1
+    assert learning[0]["total"] == 1
+    assert learning[0]["lastVideoId"] == video.id
+    assert learning[0]["lastVideoTitle"] == "E2E章节"
+    assert learning[0]["lastLearnDate"] > 0
+
     _ok(
         client.post(
             "/api/comment/add",

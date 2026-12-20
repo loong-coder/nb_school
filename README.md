@@ -1,6 +1,6 @@
 # nb_school
 
-智慧教育在线学习平台：**Flask + Angular（ng-zorro）** 全栈实现，覆盖学生端与管理端，支持课程浏览、视频学习、评论/点赞/收藏、后台内容管理、数据看板，以及基于 MinIO 的大文件分片上传。
+智慧教育在线学习平台：**Flask + Angular（ng-zorro）** 全栈实现，覆盖学生端与管理端，支持课程浏览、视频学习、学习进度与观看记录、评论/点赞/收藏、后台内容管理、数据看板，以及基于 MinIO 的大文件分片上传。
 
 ## 技术栈
 
@@ -13,7 +13,7 @@
 ## 功能概览
 
 - **统一登录**：图形验证码、JWT 鉴权、Redis 会话失效控制，学生/教师/管理员共用登录入口。
-- **学生端**：首页推荐、课程分类与搜索、课程详情、视频播放、章节目录、评论、点赞、收藏、个人中心。
+- **学生端**：首页推荐、课程分类与搜索、课程详情、视频播放、章节目录、学习进度与观看记录（单集续播、章节完成状态、课程进度、个人中心「我的学习」、首页「继续学习」）、评论、点赞、收藏、个人中心。
 - **管理端**：数据看板（用户增长、课程分布、浏览量 TOP10）、用户管理、两级课程分类、课程管理、章节与视频管理，教师仅能维护本人课程。
 - **文件上传**：≤5 MiB 走普通上传；更大文件由前端自动切换为 MinIO 分片上传（init → chunk → merge）。
 - **单服务部署**：`make build` 将 Angular 产物复制到 `backend/app/static/`，由 Flask 同时提供 API 与 SPA。
@@ -71,7 +71,7 @@ cd backend
 ../.venv/bin/python manage.py init-db --seed
 ```
 
-`init-db --seed` 会创建数据库、建表、确保 MinIO 桶存在并写入演示数据；重复执行是幂等的。
+`init-db --seed` 会创建数据库、建表、确保 MinIO 桶存在并写入演示数据；重复执行是幂等的。已有数据库升级代码后重新执行 `manage.py init-db` 可补齐新增数据表（幂等）。
 
 启动后端：
 
@@ -118,17 +118,18 @@ make serve    # 启动 Flask，访问 http://127.0.0.1:5000
 | 教师 | `teacher01@example.com` … `teacher05@example.com` |
 | 学生 | `student01@example.com` … `student30@example.com` |
 
-种子数据包含 36 个用户、7 个菜单、9 个课程分类、23 门课程、3 个章节、9 条评论，以及点赞/收藏数据各 1 条。
+种子数据包含 36 个用户、7 个菜单、9 个课程分类、23 门课程、3 个章节、9 条评论，以及点赞/收藏数据各 1 条、学习记录 2 条（归属 student01）。
 
 ## API 约定
 
-- 基址：`/api`，共 40 个路由。
+- 基址：`/api`，共 43 个路由。
 - 请求体：`{"data": {...}}`。
 - 响应：`{"code": int, "message": str, "data": any}`，HTTP 状态码与 `code` 一致。
 - 时间：毫秒时间戳。
 - 鉴权：`Authorization: <JWT>`（默认 7 天）；Redis 保存 `TOKEN_{email}`，登出后立即失效。
 - 验证码：5 位、5 分钟有效、一次性、忽略大小写；响应中不返回明文验证码。
 - 上传：普通上传 `POST /api/file`（multipart 字段 `file`）；大文件使用 `POST /api/file/upload/init` → `POST /api/file/upload/chunk` → `POST /api/file/upload/merge`。
+- 学习进度：`POST /api/learn/report`（上报单集进度，进度单调不减）、`GET /api/learn/courseProgress/<courseId>`（课程进度与单集状态）、`GET /api/learn/myCourses`（我的学习列表），均需登录。
 - 文件路径：`{yyyy}/{MM}/{dd}/{32位uuid}{文件名}`，MinIO 桶默认匿名只读。
 
 角色：管理员 `role=1`、教师 `role=2`、学生 `role=3`。教师只能维护本人课程/章节；看板统计与用户管理仅管理员可用。
@@ -136,10 +137,10 @@ make serve    # 启动 Flask，访问 http://127.0.0.1:5000
 ## 测试
 
 ```bash
-# 后端：141 项（离线使用 SQLite + fakeredis + FakeStorage）
+# 后端：183 项（离线使用 SQLite + fakeredis + FakeStorage）
 cd backend && ../.venv/bin/python -m pytest -v
 
-# 前端：116 项
+# 前端：147 项
 cd frontend && npx ng test --watch=false
 
 # 前端生产构建

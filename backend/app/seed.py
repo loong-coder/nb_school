@@ -8,6 +8,7 @@ from app.models import (
     Collect,
     Comment,
     Course,
+    LearnRecord,
     Subject,
     SysMenu,
     ThumbUp,
@@ -207,27 +208,30 @@ def seed_all(session, storage) -> None:
             )
         )
 
+    seeded_videos = []
     for title, sort in [
         ("第一节 Java基础", 3),
         ("第二节 Java泛型", 2),
         ("第三节 Java 网络通信", 4),
     ]:
-        session.add(
-            Video(
-                course_id=23,
-                title=title,
-                sort=sort,
-                video_source=None,
-                video_original_name=None,
-                duration=None,
-                size=None,
-                play_count=0,
-                praise_count=0,
-                deleted=False,
-                create_user_id=admin.id,
-                create_date=BASE_DATE,
-            )
+        video = Video(
+            course_id=23,
+            title=title,
+            sort=sort,
+            video_source=None,
+            video_original_name=None,
+            duration=None,
+            size=None,
+            play_count=0,
+            praise_count=0,
+            deleted=False,
+            create_user_id=admin.id,
+            create_date=BASE_DATE,
         )
+        session.add(video)
+        seeded_videos.append(video)
+    session.flush()
+    ordered_videos = sorted(seeded_videos, key=lambda video: (video.sort or 0, video.id))
 
     for index, text in enumerate(COMMENTS):
         session.add(
@@ -242,6 +246,30 @@ def seed_all(session, storage) -> None:
         )
 
     student_one = students[0]
+    session.add_all(
+        [
+            LearnRecord(
+                user_id=student_one.id,
+                video_id=ordered_videos[0].id,
+                progress=100,
+                finished=True,
+                last_learn_date=BASE_DATE,
+                deleted=False,
+                create_user_id=student_one.id,
+                create_date=BASE_DATE,
+            ),
+            LearnRecord(
+                user_id=student_one.id,
+                video_id=ordered_videos[1].id,
+                progress=30,
+                finished=False,
+                last_learn_date=BASE_DATE + timedelta(hours=1),
+                deleted=False,
+                create_user_id=student_one.id,
+                create_date=BASE_DATE,
+            ),
+        ]
+    )
     session.add(
         ThumbUp(
             user_id=student_one.id,

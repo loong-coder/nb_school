@@ -1,8 +1,8 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, provideRouter } from '@angular/router';
-import { LikeOutline, StarOutline } from '@ant-design/icons-angular/icons';
+import { CheckCircleOutline, LikeOutline, StarOutline } from '@ant-design/icons-angular/icons';
 import { provideNzIcons } from 'ng-zorro-antd/icon';
-import { of, throwError } from 'rxjs';
+import { Observable, Subject, of, throwError } from 'rxjs';
 import { vi } from 'vitest';
 
 import { ApiService } from '../../../../../app/core/api.service';
@@ -72,7 +72,10 @@ const page: Page<Comment> = {
   isLastPage: true,
 };
 
-const defaultGet = (path: string) => {
+const defaultGet = (path: string): Observable<unknown> => {
+  if (path.startsWith('/learn/courseProgress')) {
+    return of({ courseId: 1, finishedCount: 0, total: 2, percent: 0, records: [] });
+  }
   if (path.startsWith('/course/queryCourseById')) {
     return of(course);
   }
@@ -85,12 +88,20 @@ const defaultGet = (path: string) => {
   return of(true);
 };
 
-const defaultPost = (path: string) => {
+const defaultPost = (path: string, data?: unknown): Observable<unknown> => {
   if (path === '/comment/listPageInfo') {
     return of(page);
   }
   if (path === '/thumbUp/queryThumbUp') {
     return of({ count: 5, thumbUp: false });
+  }
+  if (path === '/learn/report') {
+    const payload = data as { videoId: number; progress: number; finished: boolean };
+    return of({
+      videoId: payload.videoId,
+      progress: payload.progress,
+      finished: payload.finished,
+    });
   }
   return of(true);
 };
@@ -98,9 +109,18 @@ const defaultPost = (path: string) => {
 describe('StudentVideoPage', () => {
   const api = { get: vi.fn(defaultGet), post: vi.fn(defaultPost) };
   const auth = { isLoggedIn: vi.fn(() => true) };
-  const route = { snapshot: { params: { courseId: '1' } } };
+  let queryVideoId: string | null = null;
+  const route = {
+    snapshot: {
+      params: { courseId: '1' },
+      queryParamMap: {
+        get: (key: string) => (key === 'videoId' ? queryVideoId : null),
+      },
+    },
+  };
 
   beforeEach(async () => {
+    queryVideoId = null;
     api.get.mockReset();
     api.get.mockImplementation(defaultGet);
     api.post.mockReset();
@@ -109,8 +129,8 @@ describe('StudentVideoPage', () => {
     await TestBed.configureTestingModule({
       imports: [StudentVideoPage],
       providers: [
-        provideRouter([]),
-        provideNzIcons([LikeOutline, StarOutline]),
+        provideRouter([{ path: 'course/:courseId', children: [] }]),
+        provideNzIcons([LikeOutline, StarOutline, CheckCircleOutline]),
         { provide: ApiService, useValue: api },
         { provide: AuthService, useValue: auth },
         { provide: ActivatedRoute, useValue: route },
@@ -130,6 +150,7 @@ describe('StudentVideoPage', () => {
 
     expect(api.get).toHaveBeenCalledWith('/course/queryCourseById/1');
     expect(api.get).toHaveBeenCalledWith('/video/listVideoByCourseId/1');
+    expect(api.get).toHaveBeenCalledWith('/learn/courseProgress/1');
     expect(api.post).toHaveBeenCalledWith(
       '/comment/listPageInfo',
       expect.objectContaining({ courseId: 1, pageNum: 1, size: 10 }),
@@ -145,6 +166,9 @@ describe('StudentVideoPage', () => {
 
   it('shows empty chapter state', () => {
     api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({ courseId: 1, finishedCount: 0, total: 0, percent: 0, records: [] });
+      }
       if (path.startsWith('/course/queryCourseById')) {
         return of(course);
       }
@@ -205,5 +229,338 @@ describe('StudentVideoPage', () => {
 
     expect(api.post).toHaveBeenCalledWith('/collect', { courseId: 1, isCollect: true });
     expect(fixture.componentInstance.collected()).toBe(true);
+  });
+
+  it('falls back to the first chapter when the progress request fails', () => {
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return throwError(() => new Error('fail'));
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    expect(fixture.componentInstance.selected()?.id).toBe(101);
+    expect(fixture.componentInstance.courseProgress().percent).toBe(0);
+  });
+
+  it('selects the chapter from the videoId query parameter', () => {
+    queryVideoId = '102';
+    const fixture = render();
+    expect(fixture.componentInstance.selected()?.id).toBe(102);
+  });
+
+  it('prefers the most recently learned unfinished chapter', () => {
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({
+          courseId: 1,
+          finishedCount: 0,
+          total: 2,
+          percent: 0,
+          records: [
+            { videoId: 101, progress: 3, finished: false, lastLearnDate: 2000 },
+            { videoId: 102, progress: 2, finished: false, lastLearnDate: 3000 },
+          ],
+        });
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    expect(fixture.componentInstance.selected()?.id).toBe(102);
+  });
+
+  it('keeps a user-selected chapter when progress arrives later', () => {
+    const progress$ = new Subject<unknown>();
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return progress$;
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    fixture.componentInstance.selectVideo(videos[1]);
+    progress$.next({
+      courseId: 1,
+      finishedCount: 0,
+      total: 2,
+      percent: 0,
+      records: [{ videoId: 101, progress: 3, finished: false, lastLearnDate: 3000 }],
+    });
+    progress$.complete();
+    expect(fixture.componentInstance.selected()?.id).toBe(102);
+  });
+
+  it('falls back to the first unfinished chapter when the latest learned chapter is finished', () => {
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({
+          courseId: 1,
+          finishedCount: 1,
+          total: 2,
+          percent: 50,
+          records: [{ videoId: 101, progress: 10, finished: true, lastLearnDate: 3000 }],
+        });
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    expect(fixture.componentInstance.selected()?.id).toBe(102);
+  });
+
+  it('falls back to the first chapter when all chapters are finished', () => {
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({
+          courseId: 1,
+          finishedCount: 2,
+          total: 2,
+          percent: 100,
+          records: [
+            { videoId: 101, progress: 10, finished: true, lastLearnDate: 2000 },
+            { videoId: 102, progress: 10, finished: true, lastLearnDate: 3000 },
+          ],
+        });
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    expect(fixture.componentInstance.selected()?.id).toBe(101);
+  });
+
+  it('syncs the selected chapter to the url query', () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const fixture = render();
+    navigate.mockClear();
+    fixture.componentInstance.selectVideo(videos[1]);
+    expect(navigate).toHaveBeenCalledWith(
+      ['/course', 1],
+      expect.objectContaining({
+        queryParams: { videoId: 102 },
+        replaceUrl: true,
+      }),
+    );
+  });
+
+  it('renders course progress and chapter states', () => {
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({
+          courseId: 1,
+          finishedCount: 1,
+          total: 2,
+          percent: 50,
+          records: [
+            { videoId: 101, progress: 10, finished: true, lastLearnDate: 2000 },
+            { videoId: 102, progress: 5, finished: false, lastLearnDate: 3000 },
+          ],
+        });
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    const text = fixture.nativeElement.textContent as string;
+    expect(text).toContain('已学完 1/2 集 · 50%');
+    expect(text).toContain('已学完');
+    expect(text).toContain('学习中 50%');
+    const component = fixture.componentInstance;
+    expect(component.progressLabel(videos[0])).toBe('已学完');
+    expect(component.progressLabel(videos[1])).toBe('学习中 50%');
+    expect(component.courseProgress()).toMatchObject({
+      finishedCount: 1,
+      total: 2,
+      percent: 50,
+    });
+  });
+
+  it('shows 学习中 without a percent when duration is missing', () => {
+    const noDuration = videos.map((video, index) =>
+      index === 1 ? { ...video, duration: null } : video,
+    );
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/video/listVideoByCourseId')) {
+        return of(noDuration);
+      }
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({
+          courseId: 1,
+          finishedCount: 0,
+          total: 2,
+          percent: 0,
+          records: [{ videoId: 102, progress: 5, finished: false, lastLearnDate: 3000 }],
+        });
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    expect(fixture.componentInstance.progressLabel(noDuration[1])).toBe('学习中');
+  });
+
+  it('resumes an unfinished chapter from its saved progress on loadedmetadata', () => {
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({
+          courseId: 1,
+          finishedCount: 0,
+          total: 2,
+          percent: 0,
+          records: [{ videoId: 101, progress: 4, finished: false, lastLearnDate: 2000 }],
+        });
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    Object.defineProperty(videoEl, 'duration', { configurable: true, value: 10 });
+    videoEl.currentTime = 0;
+    fixture.componentInstance.onMetadataLoaded();
+    expect(videoEl.currentTime).toBe(4);
+  });
+
+  it('does not resume a finished chapter', () => {
+    api.get.mockImplementation((path: string) => {
+      if (path.startsWith('/learn/courseProgress')) {
+        return of({
+          courseId: 1,
+          finishedCount: 1,
+          total: 2,
+          percent: 50,
+          records: [{ videoId: 101, progress: 10, finished: true, lastLearnDate: 2000 }],
+        });
+      }
+      return defaultGet(path);
+    });
+    const fixture = render();
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    Object.defineProperty(videoEl, 'duration', { configurable: true, value: 10 });
+    videoEl.currentTime = 0;
+    fixture.componentInstance.onMetadataLoaded();
+    expect(videoEl.currentTime).toBe(0);
+  });
+
+  it('reports progress when paused', () => {
+    const fixture = render();
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    videoEl.currentTime = 5;
+    fixture.componentInstance.onPause();
+    expect(api.post).toHaveBeenCalledWith('/learn/report', {
+      videoId: 101,
+      progress: 5,
+      finished: false,
+    });
+    expect(fixture.componentInstance.progressMap()[101]?.progress).toBe(5);
+  });
+
+  it('reports finished when the video ends and updates course progress', () => {
+    const fixture = render();
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    videoEl.currentTime = 10;
+    fixture.componentInstance.onEnded();
+    expect(api.post).toHaveBeenCalledWith('/learn/report', {
+      videoId: 101,
+      progress: 10,
+      finished: true,
+    });
+    expect(fixture.componentInstance.progressMap()[101]?.finished).toBe(true);
+    expect(fixture.componentInstance.courseProgress().percent).toBe(50);
+  });
+
+  it('throttles timeupdate reports to once every 10 seconds', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+    try {
+      const fixture = render();
+      const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+      const count = () =>
+        api.post.mock.calls.filter((call) => call[0] === '/learn/report').length;
+      videoEl.currentTime = 2;
+      fixture.componentInstance.onTimeUpdate();
+      expect(count()).toBe(1);
+      vi.advanceTimersByTime(5000);
+      videoEl.currentTime = 5;
+      fixture.componentInstance.onTimeUpdate();
+      expect(count()).toBe(1);
+      vi.advanceTimersByTime(5000);
+      videoEl.currentTime = 8;
+      fixture.componentInstance.onTimeUpdate();
+      expect(count()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not report when the player has not started', () => {
+    const fixture = render();
+    fixture.componentInstance.onTimeUpdate();
+    fixture.componentInstance.onPause();
+    fixture.componentInstance.selectVideo(videos[1]);
+    window.dispatchEvent(new Event('beforeunload'));
+    const reports = api.post.mock.calls.filter((call) => call[0] === '/learn/report');
+    expect(reports).toEqual([]);
+  });
+
+  it('flushes the previous chapter before switching', () => {
+    const fixture = render();
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    videoEl.currentTime = 6;
+    fixture.componentInstance.selectVideo(videos[1]);
+    expect(api.post).toHaveBeenCalledWith('/learn/report', {
+      videoId: 101,
+      progress: 6,
+      finished: false,
+    });
+    expect(fixture.componentInstance.selected()?.id).toBe(102);
+  });
+
+  it('reports current progress when destroyed', () => {
+    const fixture = render();
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    videoEl.currentTime = 7;
+    fixture.destroy();
+    expect(api.post).toHaveBeenCalledWith('/learn/report', {
+      videoId: 101,
+      progress: 7,
+      finished: false,
+    });
+  });
+
+  it('sends a keepalive report on beforeunload', () => {
+    const fetchMock = vi.fn((..._args: unknown[]) => Promise.resolve(undefined));
+    vi.stubGlobal('fetch', fetchMock);
+    localStorage.setItem('token', 'token-abc');
+    try {
+      const fixture = render();
+      const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+      videoEl.currentTime = 9;
+      window.dispatchEvent(new Event('beforeunload'));
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/learn/report',
+        expect.objectContaining({
+          method: 'POST',
+          keepalive: true,
+          headers: expect.objectContaining({ Authorization: 'token-abc' }),
+        }),
+      );
+      const body = JSON.parse((fetchMock.mock.calls[0][1] as RequestInit).body as string);
+      expect(body).toEqual({ data: { videoId: 101, progress: 9, finished: false } });
+      fixture.destroy();
+    } finally {
+      vi.unstubAllGlobals();
+      localStorage.removeItem('token');
+    }
+  });
+
+  it('ignores report failures', () => {
+    const fixture = render();
+    api.post.mockImplementation((path: string, data?: unknown) => {
+      if (path === '/learn/report') {
+        return throwError(() => new Error('fail'));
+      }
+      return defaultPost(path, data);
+    });
+    const videoEl = fixture.nativeElement.querySelector('video') as HTMLVideoElement;
+    videoEl.currentTime = 5;
+    expect(() => fixture.componentInstance.onPause()).not.toThrow();
+    expect(fixture.componentInstance.progressMap()[101]).toBeUndefined();
   });
 });

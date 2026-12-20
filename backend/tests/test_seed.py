@@ -1,6 +1,16 @@
 from sqlalchemy import func, select
 
-from app.models import Collect, Comment, Course, Subject, SysMenu, ThumbUp, User, Video
+from app.models import (
+    Collect,
+    Comment,
+    Course,
+    LearnRecord,
+    Subject,
+    SysMenu,
+    ThumbUp,
+    User,
+    Video,
+)
 from app.seed import seed_all
 
 
@@ -14,6 +24,7 @@ def _counts(session):
         "comments": session.scalar(select(func.count(Comment.id))),
         "thumbs": session.scalar(select(func.count(ThumbUp.id))),
         "collects": session.scalar(select(func.count(Collect.id))),
+        "learn_records": session.scalar(select(func.count(LearnRecord.id))),
     }
 
 
@@ -28,7 +39,26 @@ def test_seed_populates_expected_counts(session, fake_storage):
         "comments": 9,
         "thumbs": 1,
         "collects": 1,
+        "learn_records": 2,
     }
+
+
+def test_seed_learning_records_belong_to_student01(session, fake_storage):
+    seed_all(session, fake_storage)
+    student = session.scalar(select(User).where(User.email == "student01@example.com"))
+    records = session.scalars(
+        select(LearnRecord).order_by(LearnRecord.last_learn_date.asc())
+    ).all()
+    assert [record.user_id for record in records] == [student.id, student.id]
+    first, second = records
+    assert first.finished is True and first.progress == 100
+    assert second.finished is False and second.progress == 30
+    ordered = sorted(
+        session.scalars(select(Video).where(Video.course_id == 23)).all(),
+        key=lambda video: (video.sort or 0, video.id),
+    )
+    assert first.video_id == ordered[0].id
+    assert second.video_id == ordered[1].id
 
 
 def test_seed_is_idempotent(session, fake_storage):

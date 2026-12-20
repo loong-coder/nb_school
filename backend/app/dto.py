@@ -1,4 +1,4 @@
-from app.models import Comment, Course, Subject, SysMenu, User, Video
+from app.models import Comment, Course, LearnRecord, Subject, SysMenu, User, Video
 from app.responses import to_millis
 from app.storage import get_storage
 
@@ -117,6 +117,15 @@ def comment_dto(comment: Comment, user_name: str) -> dict:
         "createDate": to_millis(comment.create_date),
         "updateUserId": comment.update_user_id,
         "updateDate": to_millis(comment.update_date),
+    }
+
+
+def learn_record_dto(record: LearnRecord) -> dict:
+    return {
+        "videoId": record.video_id,
+        "progress": record.progress,
+        "finished": record.finished,
+        "lastLearnDate": to_millis(record.last_learn_date),
     }
 
 

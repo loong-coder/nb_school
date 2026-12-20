@@ -1,0 +1,36 @@
+<div class="learning-card">
+  <a
+    class="cover-link"
+    [routerLink]="['/course', course.courseId]"
+    [queryParams]="{ videoId: course.lastVideoId }"
+  >
+    <img
+      class="cover"
+      [src]="course.cover || '/course-placeholder.svg'"
+      [alt]="course.title"
+    />
+  </a>
+  <div class="body">
+    <div class="heading">
+      <a
+        class="title"
+        [routerLink]="['/course', course.courseId]"
+        [queryParams]="{ videoId: course.lastVideoId }"
+        >{{ course.title }}</a
+      >
+      <span class="teacher">{{ course.teacherName }}</span>
+    </div>
+    <nz-progress [nzPercent]="course.percent" nzSize="small" />
+    <span class="progress-text">已学完 {{ course.finishedCount }}/{{ course.total }} 集 · {{ course.percent }}%</span>
+    <span class="last-learned">上次学到：{{ course.lastVideoTitle }} · {{ formatMillis(course.lastLearnDate) }}</span>
+    <a
+      nz-button
+      nzType="primary"
+      nzSize="small"
+      class="continue"
+      [routerLink]="['/course', course.courseId]"
+      [queryParams]="{ videoId: course.lastVideoId }"
+      >继续学习</a
+    >
+  </div>
+</div>

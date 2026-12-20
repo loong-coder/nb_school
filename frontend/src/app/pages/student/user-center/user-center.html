@@ -1,4 +1,21 @@
 <div class="user-center">
   <h2>你好！{{ auth.user()?.name }}</h2>
+
+  <section class="learning-section">
+    <h3>我的学习</h3>
+    @if (learning().length) {
+      <div class="learning-list">
+        @for (item of learning(); track item.courseId) {
+          <app-learning-card [course]="item" />
+        }
+      </div>
+    } @else if (!loading()) {
+      <div class="learning-empty">
+        <nz-empty nzNotFoundContent="还没有学习记录" />
+        <a nz-button nzType="primary" routerLink="/courses">去选课</a>
+      </div>
+    }
+  </section>
+
   <app-password-form heading="修改密码" />
 </div>

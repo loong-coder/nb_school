@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import {
   AppstoreOutline,
   BarChartOutline,
+  CheckCircleOutline,
   DashboardOutline,
   DeleteOutline,
   EditOutline,
@@ -38,6 +39,7 @@ import { routes } from './app.routes';
 const icons = [
   AppstoreOutline,
   BarChartOutline,
+  CheckCircleOutline,
   DashboardOutline,
   DeleteOutline,
   EditOutline,

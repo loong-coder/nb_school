@@ -132,3 +132,18 @@ class Collect(AuditMixin, Base):
     course_id: Mapped[int | None] = mapped_column(BigInteger)
     user_id: Mapped[int | None] = mapped_column(BigInteger)
     is_collect: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+
+class LearnRecord(AuditMixin, Base):
+    __tablename__ = "edu_learn_record"
+    __table_args__ = (
+        UniqueConstraint("user_id", "video_id", name="uq_learn_user_video"),
+    )
+
+    user_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    video_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    progress: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    finished: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    last_learn_date: Mapped[datetime] = mapped_column(
+        DateTime, nullable=False, default=utcnow
+    )
